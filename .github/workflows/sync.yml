@@ -1,0 +1,50 @@
+# 各団体の Apps Script から、公開するページを取ってきて更新する。
+# 更新は GitHub の自動処理（github-actions[bot]）が行うので、個人のアカウントは記録に残らない。
+name: ページを最新にする
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"   # 15分ごと（混雑していると遅れることがあります）
+  push:
+    paths: [".github/workflows/sync.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Apps Script からページを取ってくる
+        run: |
+          fetch() {  # $1=フォルダ $2=デプロイID
+            tmp=$(mktemp)
+            if curl -sSfL --max-time 60 "https://script.google.com/macros/s/$2/exec?raw=page" -o "$tmp" \
+               && head -c 100 "$tmp" | grep -q '<!DOCTYPE html>' && grep -q 'window.SESSION_API' "$tmp"; then
+              mkdir -p "$1" && cp "$tmp" "$1/index.html"
+            else
+              echo "$1: 取得できなかったので、今のページのままにします"
+            fi
+          }
+          fetch nitkc    AKfycby7LWLOM7Z8XsjmBPFa1pIxhUcSCMYKrJidM-bRmJ5HvEhh6cn7Oa3eAwaiqdvPt8MI
+          fetch sessionf AKfycbzQN4idujyEkLLfZ1eHu7PwYOZvfzZ9vhV022jzpsrwNxLcs504grBMA93aZ0RFHM6w
+
+      - name: 長く変更がないときの生存確認（60日動きがないと定期実行が止まるため）
+        run: |
+          last=$(git log -1 --format=%ct)
+          if [ $(( $(date +%s) - last )) -gt $(( 40 * 86400 )) ]; then date -u +%F > .keepalive; fi
+
+      - name: 変わっていたら反映する
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "変更なし"; exit 0; fi
+          git commit -qm "ページを更新"
+          git push

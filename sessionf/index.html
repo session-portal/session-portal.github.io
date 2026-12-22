@@ -1,0 +1,1860 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Session F</title>
+<meta name="robots" content="noindex">
+<meta property="og:title" content="Session F">
+<meta property="og:description" content="曲・日程・当日のタイムテーブル">
+<style>
+  :root {
+    --ink: #1b2440; --navy: #22305a; --teal: #0e9f9a; --teal-bg: #e3f5f4; --tint: #f3fbfa;
+    --hero1: #1b2547; --hero2: #0d6f6c; --deco2: #0e7d7a;
+    --amber: #e8962a; --amber-bg: #fff3e0; --green: #1e9e62; --green-bg: #e4f6ec;
+    --red: #d24b4b; --red-bg: #fde9e9; --bg: #f3f4f7; --card: #fff; --line: #e2e5ec; --muted: #6b7385;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); }
+  body { font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", Meiryo, sans-serif; -webkit-text-size-adjust: 100%; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  input, select, textarea { font: inherit; font-size: 16px; color: inherit; }
+
+  header { position: sticky; top: 0; z-index: 20; background: var(--navy); color: #fff; padding: 10px 16px; padding-top: max(10px, env(safe-area-inset-top)); display: flex; align-items: center; gap: 10px; }
+  header h1 { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: .02em; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .me-btn { display: inline-flex; align-items: center; gap: 7px; background: rgba(255,255,255,.12); border: 0; border-radius: 999px; padding: 4px 12px 4px 4px; color: #fff; font-size: 13px; font-weight: 700; flex: none; max-width: 48vw; }
+  .me-btn.plain { padding: 6px 14px; justify-content: center; }
+  .me-btn.out { padding: 6px 14px; background: var(--teal); }
+  .me-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #busy { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 60; overflow: hidden; display: none; }
+  #busy.on { display: block; }
+  #busy::after { content: ""; position: absolute; top: 0; bottom: 0; width: 40%; background: var(--amber); animation: slide 1s ease-in-out infinite; }
+  @keyframes slide { from { left: -40%; } to { left: 100%; } }
+  .demo { background: #fff8db; color: #6d5400; font-size: 12.5px; padding: 7px 16px; text-align: center; border-bottom: 1px solid #f0e3a6; }
+
+  main { max-width: 720px; margin: 0 auto; padding: 14px 14px calc(96px + env(safe-area-inset-bottom)); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 2px rgba(20,30,60,.05); }
+  .muted { color: var(--muted); }
+  .small { font-size: 12.5px; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .wrap { flex-wrap: wrap; }
+  .grow { flex: 1; min-width: 0; }
+  .between { justify-content: space-between; }
+  h2 { font-size: 15px; margin: 18px 2px 8px; color: var(--muted); font-weight: 700; }
+
+  .btn { border: 0; border-radius: 10px; padding: 10px 16px; font-weight: 800; background: var(--teal); color: #fff; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .btn.ghost { background: #fff; color: var(--ink); border: 1px solid var(--line); font-weight: 700; }
+  .btn.small { padding: 6px 11px; font-size: 13px; border-radius: 8px; }
+  .btn.block { width: 100%; }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .linkish { background: none; border: 0; padding: 4px 2px; color: var(--muted); font-size: 12.5px; text-decoration: underline; }
+
+  .chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #eef1f6; color: #3c4560; white-space: nowrap; }
+  .tag { display: inline-flex; padding: 1px 8px; border-radius: 6px; font-size: 12px; background: #f1f2f6; color: #4a5370; }
+
+  .seg { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 10px; scrollbar-width: none; }
+  .seg::-webkit-scrollbar { display: none; }
+  .seg button { flex: none; border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 13px; font-size: 13px; font-weight: 700; color: var(--muted); }
+  .seg button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+  .avatar { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 16px; }
+  .avatar.sm { width: 28px; height: 28px; font-size: 12.5px; }
+
+  .member { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
+  .member .name { font-weight: 800; font-size: 16px; }
+  .member .bio { margin-top: 6px; font-size: 13.5px; color: #3c4560; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; }
+  .gap6 { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+  .stat { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px; text-align: center; }
+  .stat b { display: block; font-size: 22px; line-height: 1.2; }
+  .stat span { font-size: 11.5px; color: var(--muted); font-weight: 700; }
+
+  .song.ok { border-color: #a9dcc2; box-shadow: inset 4px 0 0 var(--green); }
+  .song .title { font-weight: 800; font-size: 16.5px; line-height: 1.35; }
+  .badge { flex: none; font-size: 12px; font-weight: 800; padding: 3px 9px; border-radius: 999px; }
+  .badge.ok { background: var(--green-bg); color: var(--green); }
+  .badge.wait { background: var(--amber-bg); color: #a2600c; }
+  .parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 7px; margin-top: 11px; }
+  .part { border: 1px solid var(--line); border-radius: 10px; padding: 7px 8px; display: flex; flex-direction: column; gap: 4px; min-height: 70px; }
+  .part.empty { background: var(--amber-bg); border-color: #f3d3a2; }
+  .part.backing { background: #f4f2fb; border-color: #ddd6f3; }
+  .part .pname { font-size: 11.5px; font-weight: 800; letter-spacing: .03em; }
+  .part .who { font-size: 13px; line-height: 1.35; min-width: 0; }
+  .part .who .nm { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  .part .who .nm + .nm { margin-top: 3px; }
+  .part .who .nm.tap { cursor: pointer; text-decoration: underline dotted #aab; text-underline-offset: 3px; }
+  .part .who .nm.me { color: var(--teal); font-weight: 700; }
+  .part .hole { font-size: 12px; color: #a2600c; font-weight: 700; }
+  .part .hole.b { color: #6a55b5; }
+  .part button { margin-top: auto; border: 1px solid var(--teal); background: #fff; color: var(--teal); font-size: 12.5px; font-weight: 800; border-radius: 7px; padding: 4px 0; }
+  .part button.more { border-style: dashed; border-color: var(--line); color: var(--muted); font-weight: 700; }
+  .part button.in { background: var(--teal); color: #fff; }
+  .song .foot { margin-top: 10px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); }
+
+  .decided { background: linear-gradient(135deg, var(--navy), var(--deco2)); color: #fff; border: 0; }
+  .decided .big { font-size: 24px; font-weight: 800; margin: 2px 0; }
+  .date { display: flex; gap: 12px; align-items: stretch; }
+  .date.top { border-color: #a9dcc2; box-shadow: inset 4px 0 0 var(--green); }
+  .dbox { flex: none; width: 58px; text-align: center; border-radius: 10px; background: #f1f3f8; padding: 6px 0; align-self: flex-start; }
+  .dbox .md { font-weight: 800; font-size: 17px; line-height: 1.2; }
+  .dbox .wd { font-size: 12px; font-weight: 700; }
+  .wd.sun { color: var(--red); } .wd.sat { color: #2d6fd2; }
+  .counts { display: flex; gap: 10px; font-size: 13px; font-weight: 700; margin-top: 2px; }
+  .counts .o { color: var(--green); } .counts .t { color: #a2600c; } .counts .x { color: var(--red); } .counts .n { color: var(--muted); }
+  .bar { height: 6px; border-radius: 3px; background: #edf0f5; overflow: hidden; display: flex; margin-top: 6px; }
+  .bar i { display: block; height: 100%; }
+  .ans { display: flex; gap: 6px; margin-top: 9px; }
+  .ans button { flex: 1; border: 1.5px solid var(--line); background: #fff; border-radius: 9px; padding: 6px 0; font-size: 17px; font-weight: 800; color: var(--muted); }
+  .ans button.on.o { background: var(--green); border-color: var(--green); color: #fff; }
+  .ans button.on.t { background: var(--amber); border-color: var(--amber); color: #fff; }
+  .ans button.on.x { background: #8a90a2; border-color: #8a90a2; color: #fff; }
+  .rank { font-size: 11.5px; font-weight: 800; color: var(--green); }
+  .cover { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; }
+  .cover .chip.zero { background: var(--red-bg); color: var(--red); }
+  .whos { margin-top: 8px; font-size: 13px; display: grid; gap: 3px; }
+
+  .empty-state { text-align: center; padding: 26px 14px; color: var(--muted); }
+  .empty-state .em { font-size: 34px; }
+
+  nav.tabs { position: fixed; bottom: 0; left: 0; right: 0; z-index: 20; background: #fff; border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(3, 1fr); padding-bottom: env(safe-area-inset-bottom); }
+  nav.tabs button { border: 0; background: none; padding: 8px 0 7px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11.5px; font-weight: 700; color: #8a90a2; position: relative; }
+  nav.tabs button.on { color: var(--teal); }
+  nav.tabs svg { width: 24px; height: 24px; }
+  nav.tabs .dot { position: absolute; top: 5px; left: 50%; margin-left: 9px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--red); color: #fff; font-size: 10.5px; line-height: 16px; }
+
+  .overlay { position: fixed; inset: 0; z-index: 40; background: rgba(15,20,40,.45); display: flex; align-items: flex-end; justify-content: center; }
+  .sheet { background: #fff; width: 100%; max-width: 560px; max-height: 90vh; overflow: auto; border-radius: 18px 18px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); }
+  @media (min-width: 640px) { .overlay { align-items: center; } .sheet { border-radius: 18px; } }
+  .sheet h3 { margin: 0 0 12px; font-size: 18px; }
+  .field { margin-bottom: 14px; }
+  .field > label, .field > .lbl { display: block; font-size: 13px; font-weight: 800; margin-bottom: 5px; }
+  .field .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .field input[type=text], .field input[type=date], .field input[type=password], .field input[type=tel], .field input[type=time], .field input[type=url], .field select, .field textarea { width: 100%; border: 1px solid #cfd4de; border-radius: 10px; padding: 10px 12px; background: #fff; }
+  .field textarea { min-height: 96px; resize: vertical; }
+  .toggles { display: flex; flex-wrap: wrap; gap: 6px; }
+  .toggles button { border: 1.5px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 13px; font-size: 14px; font-weight: 700; color: var(--muted); }
+  .toggles button.on { color: #fff; }
+  .actions { display: flex; gap: 8px; margin-top: 6px; }
+  .actions .btn { flex: 1; }
+  .err { background: var(--red-bg); color: var(--red); border-radius: 9px; padding: 8px 11px; font-size: 13px; font-weight: 700; margin-bottom: 12px; }
+
+  #toast { position: fixed; left: 50%; bottom: calc(80px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 70; background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 13.5px; font-weight: 700; max-width: 90vw; box-shadow: 0 6px 20px rgba(0,0,0,.2); display: none; }
+  #toast.on { display: block; }
+  #toast.bad { background: var(--red); }
+  .loading { text-align: center; padding: 60px 0; color: var(--muted); }
+
+  nav.tabs { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; }
+  #tabs button.off { opacity: .35; }
+  .home-hero { background: linear-gradient(135deg, var(--hero1), var(--hero2)); color: #fff; border-radius: 18px; padding: 18px 18px 16px; margin-bottom: 12px; }
+  .home-hero .lab { font-size: 11.5px; font-weight: 800; letter-spacing: .12em; opacity: .8; display: flex; align-items: center; gap: 7px; }
+  .home-hero .big { font-size: 30px; font-weight: 800; line-height: 1.2; margin: 6px 0 4px; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .home-hero .cd { font-size: 13px; font-weight: 800; background: rgba(255,255,255,.18); border-radius: 999px; padding: 3px 10px; }
+  .home-hero .sub { font-size: 14px; opacity: .92; line-height: 1.6; }
+  .home-hero .sub a { color: #fff; }
+  .home-hero .btn { background: #fff; color: var(--navy); margin-top: 12px; }
+  .home-hero .live-dot { width: 8px; height: 8px; border-radius: 50%; background: #ff5a5a; animation: pulse 1.6s infinite; }
+  .sec-h { display: flex; align-items: center; justify-content: space-between; margin: 18px 2px 8px; }
+  .sec-h h2 { font-size: 15px; font-weight: 800; margin: 0; }
+  .notice { padding: 12px 14px; }
+  .notice + .notice { border-top: 1px solid var(--line); }
+  .notice .meta { font-size: 11.5px; color: var(--muted); font-weight: 700; display: flex; gap: 8px; align-items: center; margin-bottom: 4px; }
+  .notice .body { font-size: 14.5px; line-height: 1.65; white-space: pre-wrap; word-break: break-word; }
+  .notice .body a { color: var(--teal); }
+  .mystat { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 4px; }
+  .mystat button { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+  .mystat b { font-size: 20px; display: block; }
+  .mystat span { font-size: 12px; color: var(--muted); font-weight: 700; }
+  .mystat .warn b { color: var(--amber, #c77d12); }
+  .info-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+  .info-tile { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 8px; text-align: center; min-width: 0; }
+  .info-tile .ic { font-size: 18px; line-height: 1; }
+  .info-tile .k { font-size: 11px; color: var(--muted); font-weight: 700; margin-top: 4px; }
+  .info-tile .v { font-size: 14.5px; font-weight: 800; margin-top: 2px; word-break: break-word; line-height: 1.35; }
+  .info-tile a.v { color: var(--teal); text-decoration: none; display: block; }
+  .info-h { font-size: 13px; font-weight: 800; margin: 0 0 8px; display: flex; align-items: center; gap: 6px; }
+  .flow { position: relative; margin: 0; padding: 0; list-style: none; }
+  .flow li { display: grid; grid-template-columns: 52px 16px 1fr; align-items: start; gap: 6px; padding: 5px 0; position: relative; }
+  .flow li .t { font-weight: 800; font-variant-numeric: tabular-nums; color: var(--navy); text-align: right; font-size: 14px; }
+  .flow li .d { width: 10px; height: 10px; border-radius: 50%; background: #fff; border: 2px solid var(--teal); margin: 5px auto 0; position: relative; z-index: 1; }
+  .flow li:not(:last-child)::after { content: ""; position: absolute; left: 65px; top: 20px; bottom: -6px; width: 2px; background: var(--line); }
+  .flow li .x { font-size: 14px; line-height: 1.5; }
+  .flow li.done { opacity: .5; }
+  .flow li.now .d { background: var(--teal); box-shadow: 0 0 0 4px var(--teal-bg); }
+  .flow li.now .x { font-weight: 800; }
+  .flow li.now .x::after { content: "いまここ"; margin-left: 6px; font-size: 11px; font-weight: 800; color: #fff; background: var(--teal); border-radius: 999px; padding: 1px 7px; vertical-align: 1px; }
+  .ilist { margin: 0; padding: 0; list-style: none; }
+  .ilist li { display: flex; gap: 8px; padding: 5px 0; font-size: 14px; line-height: 1.5; }
+  .ilist li::before { content: "✓"; flex: none; width: 18px; height: 18px; border-radius: 50%; background: var(--teal-bg); color: var(--teal); font-size: 11px; font-weight: 800; display: grid; place-items: center; margin-top: 2px; }
+  .card.rules { background: var(--red-bg); border-color: #f4c7c7; }
+  .card.rules .info-h { color: var(--red); }
+  .card.rules .ilist li::before { content: "!"; background: var(--red); color: #fff; }
+  .note-line { display: flex; gap: 8px; align-items: flex-start; background: var(--teal-bg); border-radius: 12px; padding: 10px 12px; font-size: 13.5px; margin-bottom: 8px; line-height: 1.5; }
+  .day-banner { background: var(--amber-bg); color: #8a5a12; border-radius: 12px; padding: 10px 12px; font-size: 13.5px; font-weight: 700; margin-bottom: 10px; }
+  .hero { background: linear-gradient(135deg, var(--hero1), var(--hero2)); color: #fff; border: 0; padding: 16px; }
+  .hero .lab { font-size: 11.5px; font-weight: 800; letter-spacing: .12em; opacity: .8; display: flex; align-items: center; gap: 7px; }
+  .hero .lab .live-dot { width: 8px; height: 8px; border-radius: 50%; background: #ff5a5a; box-shadow: 0 0 0 0 rgba(255,90,90,.7); animation: pulse 1.6s infinite; }
+  @keyframes pulse { 70% { box-shadow: 0 0 0 8px rgba(255,90,90,0); } 100% { box-shadow: 0 0 0 0 rgba(255,90,90,0); } }
+  .hero .np { font-size: 22px; font-weight: 800; line-height: 1.3; margin: 4px 0 8px; word-break: break-word; }
+  .hero .pp { background: rgba(255,255,255,.14); color: #fff; }
+  .hero .pp b { color: #bfeeea; }
+  .hero .pp.backing { background: rgba(255,255,255,.08); color: #d9d0ff; }
+  .hero .prog { height: 6px; border-radius: 3px; background: rgba(255,255,255,.2); overflow: hidden; margin: 12px 0 6px; }
+  .hero .prog i { display: block; height: 100%; background: #6fe0d6; }
+  .hero .meta { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; opacity: .9; flex-wrap: wrap; }
+  .hero .next { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.18); font-size: 13.5px; }
+  .delay { display: inline-block; font-size: 12px; font-weight: 800; padding: 2px 9px; border-radius: 999px; background: rgba(255,255,255,.18); }
+  .delay.late { background: #f2a93b; color: #3b2400; }
+  .delay.early { background: #8fc3ff; color: #0b2a52; }
+  .pp { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 7px; font-size: 12.5px; background: #f1f3f8; }
+  .pp b { font-size: 11px; font-weight: 800; }
+  .pp.hit { background: #fff1c9; box-shadow: inset 0 0 0 1.5px #f2a93b; }
+  .pp.backing { background: #f4f2fb; color: #6a55b5; }
+  .search { display: flex; gap: 6px; margin-bottom: 10px; }
+  .search input { flex: 1; min-width: 0; border: 1px solid #cfd4de; border-radius: 10px; padding: 9px 12px; background: #fff; }
+  .tt { display: flex; gap: 12px; padding: 11px 12px; }
+  .tt .tm { flex: none; width: 52px; text-align: center; }
+  .tt .tm .t { font-weight: 800; font-size: 15px; }
+  .tt .tm .e { font-size: 11px; color: #a2600c; font-weight: 700; line-height: 1.2; }
+  .tt .tm .no { font-size: 11px; color: var(--muted); }
+  .tt .ti { font-weight: 800; font-size: 15px; line-height: 1.35; word-break: break-word; }
+  .tt .pps { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .tt.done { opacity: .5; }
+  .tt.now { border-color: var(--teal); box-shadow: inset 4px 0 0 var(--teal); background: var(--tint); }
+  .tt.plain .ti { color: var(--muted); font-weight: 700; }
+  .nowtag { font-size: 11px; font-weight: 800; color: #fff; background: var(--teal); border-radius: 5px; padding: 1px 6px; margin-right: 6px; vertical-align: 2px; }
+  .adminbar { position: fixed; left: 0; right: 0; bottom: calc(56px + env(safe-area-inset-bottom)); z-index: 25; background: #1b2440; color: #fff; display: flex; align-items: center; gap: 6px; padding: 8px 12px; box-shadow: 0 -4px 14px rgba(0,0,0,.15); }
+  body.audience .adminbar { bottom: env(safe-area-inset-bottom); }
+  .adminbar .lbl2 { font-size: 11px; font-weight: 800; opacity: .75; margin-right: auto; }
+  .adminbar button { border: 0; border-radius: 9px; padding: 9px 13px; font-weight: 800; font-size: 14px; background: rgba(255,255,255,.14); color: #fff; }
+  .adminbar button.go { background: var(--teal); }
+  .adminbar button:disabled { opacity: .4; }
+  main.has-admin { padding-bottom: calc(160px + env(safe-area-inset-bottom)); }
+</style>
+<style>:root{--ink:#221a33;--navy:#2f2250;--teal:#7a4fd0;--teal-bg:#efe8fb;--tint:#f7f3fd;--hero1:#261b45;--hero2:#6b3fb5;--deco2:#5b3aa0}</style>
+<meta name="theme-color" content="#2f2250">
+</head>
+<body>
+<div id="busy"></div>
+<header>
+  <h1 id="title">セッション会</h1>
+  <div id="me-slot"></div>
+</header>
+<div id="demo-slot"></div>
+<main id="view"><div class="loading">読み込み中…</div></main>
+<nav class="tabs" id="tabs"></nav>
+<div id="admin-slot"></div>
+<div id="modal-slot"></div>
+<div id="toast"></div>
+
+<script>window.SESSION_API = "https://script.google.com/macros/s/AKfycbzQN4idujyEkLLfZ1eHu7PwYOZvfzZ9vhV022jzpsrwNxLcs504grBMA93aZ0RFHM6w/exec";</script>
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- 基本 ---------- */
+  var INST = {
+    'ボーカル':   { c: '#d9466f', bg: '#fdeaf0', short: 'Vo' },
+    'ギター':     { c: '#e07b12', bg: '#fff0de', short: 'Gt' },
+    'ベース':     { c: '#2f6fd0', bg: '#e5eefc', short: 'Ba' },
+    'ドラム':     { c: '#7552e6', bg: '#efeafd', short: 'Dr' },
+    'キーボード': { c: '#0f978f', bg: '#ddf3f1', short: 'Key' }
+  };
+  var WD = ['日', '月', '火', '水', '木', '金', '土'];
+  // 同じドメインに団体ごとのページが並ぶので、保存場所は団体（ページのパス）ごとに分ける
+  var NS = window.SESSION_API ? ':' + location.pathname.replace(/index\.html$/, '') : '';
+  var STORE = 'sessionPortal.me.v1' + NS;
+
+  var S = null;
+  var me = loadMe();
+  var ui = { tab: 'home', memberFilter: '', songFilter: 'all', open: {} };
+
+  // 団体ごとに分ける前の保存も読む（別の団体のものなら、読み込み後に自動で外れる）
+  function loadMe() { try { return JSON.parse(localStorage.getItem(STORE) || (NS && localStorage.getItem('sessionPortal.me.v1')) || 'null'); } catch (e) { return window.__me || null; } }
+  function saveMe(v) { me = v; window.__me = v; try { v ? localStorage.setItem(STORE, JSON.stringify(v)) : localStorage.removeItem(STORE); } catch (e) {} }
+
+  var busyCount = 0;
+  function busy(d) { busyCount += d; document.getElementById('busy').classList.toggle('on', busyCount > 0); }
+
+  // GitHub Pages に置いたときは、この値（Apps Script の /exec のURL）に POST で問い合わせる
+  var API_URL = window.SESSION_API || '';
+  var ADMIN_FNS = /^(admin|liveControl$|buildTimetable$)/;
+  function api(fn, arg, quiet) {
+    if (arg && typeof arg === 'object') {
+      arg = Object.assign({}, arg);
+      if (ADMIN_FNS.test(fn)) arg.auth = adminAuth; else if (fn !== 'getState' && fn !== 'getLive') delete arg.auth;
+    }
+    var d = quiet ? 0 : 1;
+    busy(d);
+    if (API_URL) {
+      var url = location.origin + location.pathname;
+      return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, arg: arg === undefined ? null : arg }), redirect: 'follow' })
+        .then(function (res) { if (!res.ok) throw new Error('通信できませんでした（' + res.status + '）'); return res.json(); },
+              function () { throw new Error('通信できませんでした。電波のいい所でもう一度試してください'); })
+        .then(function (j) {
+          if (!j || !j.ok) throw new Error((j && j.error) || 'エラーが起きました');
+          if (j.r && j.r.state) j.r.state.appUrl = url;
+          if (j.r && fn === 'getState') j.r.appUrl = url;
+          busy(-d); return j.r;
+        })
+        .catch(function (e) { busy(-d); throw e; });
+    }
+    return new Promise(function (resolve, reject) {
+      google.script.run
+        .withSuccessHandler(function (r) { busy(-d); resolve(r); })
+        .withFailureHandler(function (e) { busy(-d); reject(e); })[fn](arg);
+    });
+  }
+  function errMsg(e) {
+    var m = (e && e.message) || String(e || 'エラーが起きました');
+    return m.replace(/^(Exception|Error):\s*/, '');
+  }
+
+  function h(tag, attrs) {
+    var el = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) {
+      var v = attrs[k];
+      if (v === null || v === undefined || v === false) return;
+      if (k === 'class') el.className = v;
+      else if (k === 'style') el.setAttribute('style', v);
+      else if (k.slice(0, 2) === 'on') el.addEventListener(k.slice(2), v);
+      else if (k === 'value' || k === 'checked' || k === 'disabled' || k === 'selected') el[k] = v;
+      else el.setAttribute(k, v === true ? '' : v);
+    });
+    for (var i = 2; i < arguments.length; i++) add(el, arguments[i]);
+    return el;
+  }
+  function add(el, c) {
+    if (c === null || c === undefined || c === false) return;
+    if (Array.isArray(c)) { c.forEach(function (x) { add(el, x); }); return; }
+    el.appendChild(c instanceof Node ? c : document.createTextNode(String(c)));
+  }
+  function mount(id, node) { var el = document.getElementById(id); el.textContent = ''; add(el, node); }
+
+  var toastTimer;
+  function toast(msg, bad) {
+    var t = document.getElementById('toast');
+    t.textContent = msg; t.className = 'on' + (bad ? ' bad' : '');
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.className = ''; }, bad ? 4200 : 2200);
+  }
+
+  /* ---------- データの見方 ---------- */
+  function member(id) { return S.members.find(function (m) { return m.id === id; }) || null; }
+  function myself() { return me ? member(me.id) : null; }
+  function nameOf(id) { var m = member(id); return m ? m.name : '（退会）'; }
+  function canPlay(m, part) { return !!m && m.instruments.indexOf(S.partInstrument[part]) >= 0; }
+
+  function hue(s) { var x = 0; for (var i = 0; i < s.length; i++) x = (x * 31 + s.charCodeAt(i)) >>> 0; return x % 360; }
+  function avatar(m, sm) {
+    return h('div', { class: 'avatar' + (sm ? ' sm' : ''), style: 'background:hsl(' + hue(m.id) + ',48%,52%)' }, Array.from(m.name)[0] || '?');
+  }
+  function instChip(name) {
+    var c = INST[name] || { c: '#555', bg: '#eee' };
+    return h('span', { class: 'chip', style: 'background:' + c.bg + ';color:' + c.c }, name);
+  }
+  function partChip(part) {
+    var c = INST[S.partInstrument[part]] || { c: '#555', bg: '#eee' };
+    return h('span', { class: 'pname', style: 'color:' + c.c }, part);
+  }
+
+  function songInfo(s) {
+    var required = s.parts.filter(function (p) { return !(S.settings.drumOptional && p === 'Dr') && !(S.settings.keyOptional && p === 'Key'); });
+    var missing = required.filter(function (p) { return !s.entries[p].length; });
+    var mine = me ? s.parts.filter(function (p) { return s.entries[p].indexOf(me.id) >= 0; }) : [];
+    var my = myself();
+    var openForMe = !!my && s.parts.some(function (p) { return canPlay(my, p) && !s.entries[p].length; });
+    return { ok: missing.length === 0, missing: missing, mine: mine, openForMe: openForMe };
+  }
+  function sortedSongs() {
+    return S.songs.map(function (s) { return { s: s, i: songInfo(s) }; }).sort(function (a, b) {
+      return (b.i.ok - a.i.ok) || (a.i.missing.length - b.i.missing.length) || (a.s.createdAt < b.s.createdAt ? -1 : 1);
+    });
+  }
+
+  function ymd(date) { var p = date.split('-').map(Number); return { y: p[0], m: p[1], d: p[2], wd: new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay() }; }
+  function dateText(d) { var x = ymd(d.date); return x.m + '/' + x.d + '(' + WD[x.wd] + ')' + (d.label ? ' ' + d.label : ''); }
+
+  function rankedDates() {
+    var list = S.dates.map(function (d) {
+      var o = 0, t = 0, x = 0;
+      S.members.forEach(function (m) { var v = d.answers[m.id]; if (v === '○') o++; else if (v === '△') t++; else if (v === '×') x++; });
+      var avail = S.members.filter(function (m) { var v = d.answers[m.id]; return v === '○' || v === '△'; });
+      var cover = S.instruments.map(function (i) { return { i: i, n: avail.filter(function (m) { return m.instruments.indexOf(i) >= 0; }).length }; });
+      return { d: d, o: o, t: t, x: x, none: S.members.length - o - t - x, score: o * 2 + t, cover: cover };
+    });
+    list.sort(function (a, b) { return (b.score - a.score) || (b.o - a.o) || (a.x - b.x) || (a.d.date < b.d.date ? -1 : 1); });
+    list.forEach(function (r, i) { r.rank = r.score > 0 ? i + 1 : 0; });
+    return list;
+  }
+  function decision(ranked) {
+    if (S.settings.decidedDateId) {
+      var r = ranked.find(function (x) { return x.d.id === S.settings.decidedDateId; });
+      if (r) return { r: r, manual: true };
+    }
+    if (S.settings.deadlinePassed && ranked.length && ranked[0].score > 0) return { r: ranked[0], manual: false };
+    return null;
+  }
+  function closed() { return S.settings.deadlinePassed || !!S.settings.decidedDateId; }
+  function deadlineText() {
+    var s = S.settings.dateDeadline;
+    var m = String(s || '').match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?/);
+    if (!m) return '';
+    var wd = new Date(Date.UTC(+m[1], m[2] - 1, +m[3])).getUTCDay();
+    var end = new Date(m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2) + 'T' + ('0' + (m[4] || '23')).slice(-2) + ':' + (m[5] || '59') + ':00+09:00');
+    var days = Math.ceil((end - Date.now()) / 86400000);
+    return (+m[2]) + '/' + (+m[3]) + '(' + WD[wd] + ') ' + (m[4] ? (+m[4]) + ':' + m[5] : '23:59') + (days > 0 && !S.settings.deadlinePassed ? '（あと' + days + '日）' : '');
+  }
+  function unansweredCount() {
+    if (!me || closed() || !S.settings.showDates) return 0;
+    return S.dates.filter(function (d) { return !d.answers[me.id]; }).length;
+  }
+
+  /* ---------- 全体の描画 ---------- */
+  function render() {
+    // 演者か観覧者かは、「あなたは演者ですか？」で選んだかどうか（管理者は演者として扱う）
+    ui.audience = !perfMode && !isAdmin();
+    document.getElementById('title').textContent = S.settings.groupName;
+    document.title = S.settings.groupName;
+    document.body.classList.toggle('audience', !!ui.audience);
+    var my = myself();
+    mount('me-slot', !ui.audience
+      ? h('button', { class: my ? 'me-btn' : 'me-btn plain', onclick: openPerfMenu }, my ? avatar(my, true) : null, h('span', null, (my ? my.name : '演者メニュー') + (isAdmin() ? '・管理者' : '')))
+      : h('button', { class: 'me-btn out', onclick: openPerfAsk }, '演者の方'));
+    mount('demo-slot', window.__DEMO__ ? h('div', { class: 'demo' }, 'お試し表示です。データは保存されず、ページを閉じると消えます')
+      : offline ? h('div', { class: 'demo' }, '通信が混み合っています。少し前の情報を表示中（自動で読み直します）') : null);
+
+    var tabs = [
+      ['home', 'ホーム', '<path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1v-8.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'],
+      ['members', 'メンバー', '<path d="M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.5V19M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm10 8v-1.5a3.5 3.5 0 0 0-2.5-3.35M15.5 4.15a3.5 3.5 0 0 1 0 6.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'],
+      ['songs', '曲', '<path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm11-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'],
+      ['dates', '日程', '<path d="M7 3v3m10-3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Zm3.5 9 2 2 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'],
+      ['live', '当日', '<path d="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>']
+    ];
+    if (ui.audience) tabs = tabs.filter(function (t) { return t[0] === 'home' || t[0] === 'live'; });
+    if (!S.settings.showDates) tabs = tabs.filter(function (t) { return t[0] !== 'dates'; });
+    if (ui.tab === 'dates' && !S.settings.showDates) ui.tab = 'home';
+    var un = unansweredCount();
+    mount('tabs', tabs.map(function (t) {
+      var off = t[0] === 'live' && !liveOpen();
+      var b = h('button', { class: (ui.tab === t[0] ? 'on' : '') + (off ? ' off' : ''), 'aria-disabled': off ? 'true' : null, onclick: function () {
+        if (off) { toast('開催日が決まったら見られます'); return; }
+        ui.tab = t[0]; render(); window.scrollTo(0, 0);
+      } });
+      var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24'); svg.innerHTML = t[2];
+      b.appendChild(svg); add(b, t[1]);
+      if (t[0] === 'dates' && un) add(b, h('span', { class: 'dot' }, un));
+      return b;
+    }));
+
+    if (ui.audience && ui.tab !== 'live') ui.tab = 'home';
+    if (ui.tab === 'live' && !liveOpen()) ui.tab = 'home';
+    var v = ui.tab === 'home' ? viewHome() : ui.tab === 'members' ? viewMembers() : ui.tab === 'dates' ? viewDates() : ui.tab === 'live' ? viewLive() : viewSongs();
+    mount('view', v);
+    if (ui.tab === 'live') updateLive(); else { mount('admin-slot', null); document.getElementById('view').classList.remove('has-admin'); }
+  }
+
+  /* ---------- メンバー ---------- */
+  function viewMembers() {
+    var out = [];
+    out.push(h('div', { class: 'row', style: 'margin-bottom:10px;align-items:center' },
+      h('button', { class: 'btn', onclick: function () { openProfile(null); } }, '＋ メンバーを追加'),
+      h('div', { class: 'muted small grow' }, '名前・楽器・ひとことは、誰でも追加・編集できます')));
+    var f = ui.memberFilter;
+    out.push(h('div', { class: 'seg' }, [['', 'すべて ' + S.members.length]].concat(S.instruments.map(function (i) {
+      return [i, i + ' ' + S.members.filter(function (m) { return m.instruments.indexOf(i) >= 0; }).length];
+    })).map(function (x) {
+      return h('button', { class: f === x[0] ? 'on' : '', onclick: function () { ui.memberFilter = x[0]; render(); } }, x[1]);
+    })));
+
+    var list = S.members.filter(function (m) { return !f || m.instruments.indexOf(f) >= 0; });
+    list.sort(function (a, b) { return (b.id === (me && me.id)) - (a.id === (me && me.id)) || (a.name < b.name ? -1 : 1); });
+    if (!list.length) out.push(h('div', { class: 'empty-state' }, h('div', { class: 'em' }, '👋'), S.members.length ? 'この楽器の人はまだいません' : 'まだ誰も登録していません。最初の1人になろう'));
+    list.forEach(function (m) {
+      var n = S.songs.filter(function (s) { return s.parts.some(function (p) { return s.entries[p].indexOf(m.id) >= 0; }); }).length;
+      out.push(h('div', { class: 'card member', onclick: function () { openMember(m); } },
+        avatar(m),
+        h('div', { class: 'grow' },
+          h('div', { class: 'row between' }, h('span', { class: 'name' }, m.name, me && m.id === me.id ? h('span', { class: 'muted small' }, '（自分）') : null), h('span', { class: 'muted small' }, n ? '参加 ' + n + '曲' : '')),
+          m.instruments.length ? h('div', { class: 'gap6' }, m.instruments.map(instChip)) : h('div', { class: 'muted small' }, '楽器未設定'),
+          m.tags.length ? h('div', { class: 'gap6' }, m.tags.map(function (t) { return h('span', { class: 'tag' }, '#' + t); })) : null,
+          m.bio ? h('div', { class: 'bio' }, m.bio) : null)));
+    });
+    return out;
+  }
+
+  function openMember(m) {
+    var joined = [];
+    S.songs.forEach(function (s) { s.parts.forEach(function (p) { if (s.entries[p].indexOf(m.id) >= 0) joined.push({ s: s, p: p }); }); });
+    var body = [
+      h('div', { class: 'row', style: 'margin-bottom:10px' }, avatar(m), h('div', null, h('div', { style: 'font-weight:800;font-size:18px' }, m.name), h('div', { class: 'gap6', style: 'margin-top:2px' }, m.instruments.map(instChip)))),
+      m.tags.length ? h('div', { class: 'gap6', style: 'margin-bottom:10px' }, m.tags.map(function (t) { return h('span', { class: 'tag' }, '#' + t); })) : null,
+      h('div', { style: 'white-space:pre-wrap;font-size:14.5px;margin-bottom:14px' }, m.bio || h('span', { class: 'muted' }, '（自己紹介はまだありません）')),
+      h('div', { class: 'lbl', style: 'font-weight:800;font-size:13px;margin-bottom:6px' }, '参加している曲'),
+      joined.length ? h('div', { style: 'display:grid;gap:6px' }, joined.map(function (j) {
+        return h('div', { class: 'row' }, partChip(j.p), h('span', null, j.s.title), j.s.artist ? h('span', { class: 'muted small' }, j.s.artist) : null, songInfo(j.s).ok ? h('span', { class: 'badge ok' }, '成立') : null);
+      })) : h('div', { class: 'muted small' }, 'まだありません')
+    ];
+    var acts = [h('button', { class: 'btn ghost', onclick: closeModal }, '閉じる')];
+    if (!ui.audience) acts.push(h('button', { class: 'btn', onclick: function () { openProfile(m); } }, '編集する'));
+    modal(null, body, acts);
+  }
+
+  /** 管理者が暗証番号を配る（取り込んだ人の最初の番号・忘れた人の再発行） */
+  function openIssuePin(m) {
+    var msg = m.claimed ? m.name + ' さんの暗証番号を新しくします。今の番号は使えなくなります。' : m.name + ' さんの最初の暗証番号を作ります。';
+    if (!confirm(msg + 'よろしいですか？')) return;
+    api('adminIssuePin', { auth: me, memberId: m.id }).then(function (r) {
+      S = r.state; render(); showPin(r);
+    }).catch(adminFail);
+  }
+
+  /* ---------- 曲 ---------- */
+  function viewSongs() {
+    var out = [];
+    var rows = sortedSongs();
+    var okN = rows.filter(function (r) { return r.i.ok; }).length;
+    var mineN = rows.filter(function (r) { return r.i.mine.length; }).length;
+    out.push(h('div', { class: 'stats' },
+      h('div', { class: 'stat' }, h('b', { style: 'color:var(--green)' }, okN), h('span', null, '成立')),
+      h('div', { class: 'stat' }, h('b', null, rows.length), h('span', null, '全部の曲')),
+      h('div', { class: 'stat' }, h('b', { style: 'color:var(--teal)' }, me ? mineN : '-'), h('span', null, '自分が参加'))));
+    var noAdd = S.live.dayMode || S.live.ttFixed;
+    if (S.live.ttFixed) out.push(h('div', { class: 'day-banner' }, 'タイムテーブルが確定したので、曲は出せません（参加・編集はできます）'));
+    else if (S.live.dayMode) out.push(h('div', { class: 'day-banner' }, '当日モード中のため、曲は出せません（編集・参加はできます）'));
+    out.push(h('div', { class: 'row', style: 'margin-bottom:10px' },
+      noAdd ? null : h('button', { class: 'btn grow', onclick: function () { needLogin(openAddSong); } }, '＋ 曲を出す'),
+      h('button', { class: 'btn ghost' + (noAdd ? ' grow' : ''), onclick: openShare }, 'LINE用にまとめる')));
+    var opt = (S.settings.drumOptional ? ['ドラム'] : []).concat(S.settings.keyOptional ? ['キーボード'] : []);
+    if (opt.length) out.push(h('div', { class: 'muted small', style: 'margin:-2px 2px 10px' }, '※' + opt.join('・') + 'が空いていても、ほかのパートが揃えば成立' + (S.settings.drumOptional ? '（ドラムは打ち込み音源で対応）' : '')));
+
+    if (isAdmin()) {
+      var tn = (S.timetable || []).length;
+      out.push(h('div', { class: 'card', style: 'padding:10px 12px;margin-bottom:10px;border-color:var(--teal)' },
+        h('div', { class: 'row', style: 'gap:8px;align-items:center;flex-wrap:wrap' },
+          h('div', { class: 'grow', style: 'font-size:13.5px' }, h('b', null, '管理者：'), '当日のタイムテーブル ' + tn + '曲', S.live.eventDate ? '（' + dayLabel(S.live.eventDate) + '）' : '（開催日未定）',
+            h('span', { class: 'chip', style: 'margin-left:6px;' + (S.live.ttFixed ? 'background:var(--green-bg);color:var(--green)' : 'background:var(--amber-bg);color:var(--amber)') }, S.live.ttFixed ? '確定・公開中' : '下書き')),
+          tn ? h('button', { class: 'btn ghost small', onclick: openReorder }, '曲順') : null,
+          h('button', { class: 'btn ghost small', onclick: function () { ui.tab = 'live'; render(); window.scrollTo(0, 0); } }, '当日タブ')),
+        h('button', { class: 'btn block', style: 'margin-top:8px', onclick: openFixTimetable }, S.live.ttFixed ? '🎼 当日やる曲を選び直す' : '🎼 曲を確定してタイムテーブルを公開'),
+        h('div', { class: 'muted small', style: 'margin-top:4px' }, S.live.ttFixed
+          ? '確定中は、だれも曲を出せません。各曲の「当日に入れる／外す」でも直せます'
+          : '確定するまで、タイムテーブルは管理者にしか見えません。各曲の「＋ 当日に入れる」で少しずつ入れることもできます')));
+    }
+    var filters = [['all', 'すべて'], ['open', '自分のパートが空き'], ['mine', '参加中'], ['ok', '成立'], ['wait', '募集中']];
+    out.push(h('div', { class: 'seg' }, filters.map(function (x) {
+      return h('button', { class: ui.songFilter === x[0] ? 'on' : '', onclick: function () {
+        if ((x[0] === 'open' || x[0] === 'mine') && !myself()) { pickName('いつもの名前を選ぶ', '決める', function (name, done) { if (!S.members.some(function (m) { return m.name === name; })) { done('名簿にある名前を選んでください'); return; } rememberName(name); closeModal(); ui.songFilter = x[0]; render(); }); return; }
+        ui.songFilter = x[0]; render();
+      } }, x[1]);
+    })));
+
+    var f = ui.songFilter;
+    var shown = rows.filter(function (r) {
+      return f === 'all' || (f === 'ok' && r.i.ok) || (f === 'wait' && !r.i.ok) || (f === 'mine' && r.i.mine.length) || (f === 'open' && r.i.openForMe);
+    });
+    if (!shown.length) out.push(h('div', { class: 'empty-state' }, h('div', { class: 'em' }, '🎸'),
+      S.songs.length ? '当てはまる曲はありません' : 'まだ曲がありません。やりたい曲を1曲出してみよう'));
+    shown.forEach(function (r) { out.push(songCard(r.s, r.i)); });
+    if (isAdmin()) out.push(h('div', { class: 'row', style: 'justify-content:center;margin-top:10px' }, h('button', { class: 'linkish', onclick: openAdminMenu }, '管理者メニュー')));
+    return out;
+  }
+
+  function songCard(s, info) {
+    var my = myself();
+    var badge = info.ok ? h('span', { class: 'badge ok' }, '★成立') :
+      h('span', { class: 'badge wait' }, info.missing.length <= 2 ? 'あと ' + info.missing.join('・') : 'あと' + info.missing.length + 'パート');
+    var parts = s.parts.map(function (p) {
+      var who = s.entries[p];
+      var backing = !who.length && ((p === 'Dr' && S.settings.drumOptional) || (p === 'Key' && S.settings.keyOptional));
+      var cell = h('div', { class: 'part' + (who.length ? '' : backing ? ' backing' : ' empty') }, partChip(p));
+      if (who.length) {
+        // 1人1行。長い名前は2行まで出して「…」（押すと全部の名前が出る）
+        cell.appendChild(h('div', { class: 'who' }, who.map(function (id) {
+          var full = nameOf(id), mine = !!me && id === me.id;
+          return ui.audience ? h('div', { class: 'nm' + (mine ? ' me' : ''), title: full }, full)
+            : h('div', { class: 'nm tap' + (mine ? ' me' : ''), title: full + '（押すと外せます）', onclick: function () { leavePart(s, p, id); } }, full);
+        })));
+      } else {
+        cell.appendChild(h('div', { class: 'hole' + (backing ? ' b' : '') }, backing ? (p === 'Dr' ? '打ち込みOK' : 'なくてもOK') : '空き'));
+      }
+      if (!ui.audience) {
+        var inIt = !!me && who.indexOf(me.id) >= 0;
+        // 人が入っているパートには「入る」を出さない（入れ替えは名前を押して外してから）
+        if (inIt) cell.appendChild(h('button', { class: 'in', onclick: function () { leavePart(s, p, me.id); } }, '✓ 参加中'));
+        else if (!who.length) cell.appendChild(h('button', { onclick: function () { joinPart(s, p); } }, '入る'));
+        else cell.appendChild(h('button', { class: 'more', onclick: function () { joinPart(s, p, true); } }, '＋ もう1人'));
+      }
+      return cell;
+    });
+    return h('div', { class: 'card song' + (info.ok ? ' ok' : '') },
+      h('div', { class: 'row between', style: 'align-items:flex-start' },
+        h('div', { class: 'grow' }, h('div', { class: 'title' }, s.title), s.artist ? h('div', { class: 'muted small' }, s.artist) : null),
+        badge),
+      h('div', { class: 'parts' }, parts),
+      h('div', { class: 'foot' },
+        h('span', null, '出した人：' + nameOf(s.proposerId)),
+        s.note ? h('span', { class: 'tag' }, s.note) : null,
+        !ui.audience ? h('button', { class: 'linkish', onclick: function () { removeSong(s); } }, 'この曲を消す') : null,
+        s.updatedBy ? h('span', null, '最終編集：' + nameOf(s.updatedBy)) : null,
+        my ? h('button', { class: 'linkish', style: 'color:var(--teal)', onclick: function () { openAdminSongEdit(s, false); } }, '編集')
+           : isAdmin() ? h('button', { class: 'linkish', style: 'color:var(--teal)', onclick: function () { openAdminSongEdit(s, true); } }, '編集（管理者）') : null),
+      isAdmin() ? songTtBar(s, info) : null);
+  }
+
+  /** タイムテーブルの何行目にこの曲があるか（なければ -1） */
+  function ttIndex(s) {
+    var key = s.title + (s.artist ? ' / ' + s.artist : '');
+    return (S.timetable || []).findIndex(function (r) { return r.songId ? r.songId === s.id : String(r.title || '').trim() === key; });
+  }
+  function songTtBar(s, info) {
+    var i = ttIndex(s);
+    return h('div', { class: 'row', style: 'gap:8px;align-items:center;margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)' },
+      i >= 0 ? h('span', { class: 'badge ok' }, '当日 ' + (i + 1) + '曲目') : h('span', { class: 'muted small' }, '当日のタイムテーブルに入っていません'),
+      h('span', { class: 'grow' }),
+      i >= 0 ? h('button', { class: 'linkish', onclick: function () { ttRemove(i, s.title); } }, '当日から外す')
+             : h('button', { class: 'btn small', onclick: function () { ttAdd(s, info); } }, '＋ 当日に入れる'));
+  }
+  /** 当日やる曲を選んで確定 → タイムテーブルを全員に公開。確定中は曲を出せない */
+  function openFixTimetable() {
+    var songs = (S.songs || []).slice();
+    var inTt = function (x) { return ttIndex(x) >= 0; };
+    var hasTt = songs.some(inTt);
+    var pick = {};
+    songs.forEach(function (x) { pick[x.id] = hasTt ? inTt(x) : songInfo(x).ok; });
+    // 並びは、いまのタイムテーブルの順 → 成立した曲 → そのほか
+    songs.sort(function (a, b) {
+      var ia = ttIndex(a), ib = ttIndex(b);
+      if (ia >= 0 || ib >= 0) return (ia < 0 ? 1e9 : ia) - (ib < 0 ? 1e9 : ib);
+      return (songInfo(b).ok ? 1 : 0) - (songInfo(a).ok ? 1 : 0);
+    });
+    var err = h('div'), list = h('div'), cnt = h('b');
+    function draw() {
+      list.textContent = '';
+      var n = 0;
+      songs.forEach(function (x) {
+        var ok = songInfo(x).ok, on = !!pick[x.id]; if (on) n++;
+        var i = ttIndex(x);
+        list.appendChild(h('label', { class: 'row', style: 'gap:10px;align-items:center;padding:9px 4px;border-bottom:1px solid var(--line);cursor:pointer' },
+          h('input', { type: 'checkbox', checked: on, style: 'width:20px;height:20px;flex:none', onchange: function (e) { pick[x.id] = e.target.checked; draw(); } }),
+          h('div', { class: 'grow' }, h('div', { style: 'font-weight:700' }, x.title), x.artist ? h('div', { class: 'muted small' }, x.artist) : null),
+          i >= 0 ? h('span', { class: 'muted small' }, (i + 1) + '曲目') : null,
+          h('span', { class: ok ? 'badge ok' : 'badge wait' }, ok ? '成立' : '未成立')));
+      });
+      cnt.textContent = n + '曲';
+    }
+    draw();
+    modal(S.live.ttFixed ? '当日やる曲を選び直す' : '曲を確定してタイムテーブルを公開', [err,
+      h('div', { class: 'small', style: 'margin-bottom:8px' }, '当日やる曲にチェックを入れてください。もう入っている曲は今の順番のまま、新しい曲は最後に足します（順番はあとで「曲順の並べ替え」で直せます）。'),
+      h('div', { class: 'small', style: 'margin-bottom:6px;color:var(--amber);font-weight:700' }, '確定すると、タイムテーブルがみんなに見えるようになり、曲はもう出せなくなります'),
+      list,
+      h('div', { class: 'small', style: 'margin-top:8px' }, '選んでいる曲：', cnt)],
+      [h('button', { class: 'btn ghost', onclick: closeModal }, 'やめる'),
+       h('button', { class: 'btn', onclick: function () {
+         var ids = songs.filter(function (x) { return pick[x.id]; }).map(function (x) { return x.id; });
+         if (!ids.length) { showErr(err, '当日やる曲を1つ以上選んでください'); return; }
+         api('adminFixTimetable', { songIds: ids }).then(function (r) {
+           S = r.state; closeModal(); render(); toast('確定しました。タイムテーブルを公開しました（' + S.timetable.length + '曲）');
+         }).catch(adminFail);
+       } }, '確定して公開')]);
+  }
+  function openUnfixTimetable() {
+    modal('確定を取り消しますか？', [h('div', null, '下書きに戻すと、また曲を出せるようになります。タイムテーブルは消えませんが、もう一度確定するまで管理者にしか見えなくなります。')],
+      [h('button', { class: 'btn ghost', onclick: closeModal }, 'やめる'),
+       h('button', { class: 'btn', style: 'background:var(--red)', onclick: function () {
+         api('adminUnfixTimetable', {}).then(function (r) { S = r.state; closeModal(); render(); toast('下書きに戻しました'); }).catch(adminFail);
+       } }, '下書きに戻す')]);
+  }
+  function ttAdd(s, info) {
+    var go = function () {
+      api('adminAddSongToTimetable', { auth: me, songId: s.id }).then(function (r) {
+        S = r.state; closeModal(); render(); toast(s.title + ' を当日の ' + S.timetable.length + '曲目に入れました');
+      }).catch(adminFail);
+    };
+    if (info.ok) { go(); return; }
+    modal('まだ成立していません', [h('div', null, s.title + ' は空いているパートがあります。それでも当日のタイムテーブルに入れますか？（空いたパートは空欄のまま入ります）')],
+      [h('button', { class: 'btn ghost', onclick: closeModal }, 'やめる'), h('button', { class: 'btn', onclick: go }, '入れる')]);
+  }
+  function ttRemove(i, title, after) {
+    modal('当日から外しますか？', [h('div', null, (title || (S.timetable[i] || {}).title || '') + ' を当日のタイムテーブルから外します。曲自体は消えません。')],
+      [h('button', { class: 'btn ghost', onclick: closeModal }, 'やめる'),
+       h('button', { class: 'btn', style: 'background:var(--red)', onclick: function () {
+         api('adminRemoveTimetableRow', { auth: me, index: i }).then(function (r) {
+           S = r.state; closeModal(); render(); toast('外しました'); if (after) after();
+         }).catch(adminFail);
+       } }, '外す')]);
+  }
+
+  /** 名前を選んで（なければ書いて）パートに入る */
+  function joinPart(s, p, more) {
+    // more＝もう人がいるパートに2人目として入る（ツインボーカルなど。入れ替わりではない）
+    pickName(more ? s.title + ' の ' + p + ' にもう1人入る' : s.title + ' の ' + p + ' に入る', '入る', function (name, done) {
+      var m = S.members.find(function (x) { return x.name === name; });
+      if (m && s.entries[p].indexOf(m.id) >= 0) { done(name + ' さんはもう入っています'); return; }
+      api('toggleEntry', { songId: s.id, part: p, name: name, more: !!more }).then(function (r) {
+        S = r.state; rememberName(name); closeModal(); render(); toast(name + ' さんが ' + s.title + ' の ' + p + ' に入りました');
+      }).catch(function (e) { done(errMsg(e)); });
+    });
+  }
+  /** パートから外す（誰でもできる） */
+  function leavePart(s, p, id) {
+    var name = nameOf(id);
+    modal(name + ' さんを外しますか？', [h('div', null, s.title + ' の ' + p + ' から ' + name + ' さんを外します。')],
+      [h('button', { class: 'btn ghost', onclick: closeModal }, 'やめる'),
+       h('button', { class: 'btn', style: 'background:var(--red)', onclick: function () {
+         api('toggleEntry', { songId: s.id, part: p, name: name }).then(function (r) { S = r.state; closeModal(); render(); toast(name + ' さんを外しました'); }).catch(fail);
+       } }, '外す')]);
+  }
+  function toggle(s, p, inIt) {
+    api('toggleEntry', { auth: me, songId: s.id, part: p }).then(function (r) {
+      S = r.state; render(); toast(inIt ? s.title + ' の ' + p + ' から抜けました' : s.title + ' の ' + p + ' に入りました');
+    }).catch(fail);
+  }
+  function removeSong(s) {
+    var myId = me ? me.id : '';
+    var others = s.parts.some(function (p) { return s.entries[p].some(function (id) { return id !== myId; }); });
+    var notMine = s.proposerId !== myId;
+    modal('この曲を消しますか？', [h('div', null, '「' + s.title + '」を一覧から消します。元には戻せません。'
+      + (notMine ? '出したのは ' + nameOf(s.proposerId) + ' さんです。' : '') + (others || notMine ? '消す前にひとこと伝えておくと安心です。' : ''))],
+      [h('button', { class: 'btn ghost', onclick: closeModal }, 'やめる'),
+       h('button', { class: 'btn', style: 'background:var(--red)', onclick: function () {
+         api('deleteSong', { auth: me, songId: s.id }).then(function (r) { S = r.state; closeModal(); render(); toast('消しました'); }).catch(fail);
+       } }, '消す')]);
+  }
+
+  function openAddSong() {
+    var sel = ['Vo', 'Gt1', 'Ba', 'Dr'];
+    var err = h('div');
+    var who = nameInput();
+    var title = h('input', { type: 'text', maxlength: 60, placeholder: '例：残響散歌' });
+    var artist = h('input', { type: 'text', maxlength: 40, placeholder: '例：Aimer' });
+    var note = h('input', { type: 'text', maxlength: 100, placeholder: '例：半音下げ、キー-2 など' });
+    var partBox = h('div', { class: 'toggles' });
+    var joins = [];
+    var joinBox = h('div', { class: 'toggles' });
+    function drawParts() {
+      partBox.textContent = '';
+      S.parts.forEach(function (p) {
+        var on = sel.indexOf(p) >= 0; var c = INST[S.partInstrument[p]];
+        partBox.appendChild(h('button', { type: 'button', class: on ? 'on' : '', style: on ? 'background:' + c.c + ';border-color:' + c.c : '', onclick: function () {
+          sel = on ? sel.filter(function (x) { return x !== p; }) : sel.concat([p]); drawParts();
+        } }, p));
+      });
+      // 入るパートは、使うパートの中から何個でも選べる
+      joins = joins.filter(function (p) { return sel.indexOf(p) >= 0; });
+      joinBox.textContent = '';
+      S.parts.filter(function (p) { return sel.indexOf(p) >= 0; }).forEach(function (p) {
+        var on = joins.indexOf(p) >= 0; var c = INST[S.partInstrument[p]];
+        joinBox.appendChild(h('button', { type: 'button', class: on ? 'on' : '', style: on ? 'background:' + c.c + ';border-color:' + c.c : '', onclick: function () {
+          joins = on ? joins.filter(function (x) { return x !== p; }) : joins.concat([p]); drawParts();
+        } }, p));
+      });
+    }
+    drawParts();
+    modal('曲を出す', [err,
+      field('出す人の名前', who.el, 'リストから選ぶか、なければ「リストにない」を選んで書いてください'),
+      field('曲名', title), field('アーティスト', artist),
+      field('使うパート', partBox, 'この曲で使うパートを選んでください（使わないパートは選ばない）'),
+      field('メモ（なくてもOK）', note),
+      field('出す人が入るパート（いくつでも）', joinBox, '入るパートを押してください。入らないなら何も選ばなくてOK')],
+      [h('button', { class: 'btn ghost', onclick: closeModal }, 'やめる'),
+       h('button', { class: 'btn', onclick: function () {
+         var name = who.value();
+         if (!name) { showErr(err, '出す人の名前を選ぶか書いてください'); return; }
+         api('addSong', { name: name, title: title.value, artist: artist.value, parts: sel, note: note.value, joinParts: joins })
+           .then(function (r) { S = r.state; rememberName(name); closeModal(); ui.songFilter = 'all'; render(); toast('曲を出しました'); })
+           .catch(function (e) { showErr(err, e); });
+       } }, '出す')]);
+    setTimeout(function () { (who.value() ? title : who.focusEl).focus(); }, 50);
+  }
+
+  /* ---------- 日程 ---------- */
+  function viewDates() {
+    var out = [];
+    var ranked = rankedDates();
+    var dec = decision(ranked);
+    if (dec) {
+      var r = dec.r;
+      out.push(h('div', { class: 'card decided' },
+        h('div', { class: 'small', style: 'opacity:.85;font-weight:700' }, dec.manual ? '🎉 日程が決まりました' : '🎉 締め切りました。日程はこの日に決定'),
+        h('div', { class: 'big' }, dateText(r.d)),
+        h('div', { class: 'small', style: 'opacity:.9' }, '○ ' + r.o + '人　△ ' + r.t + '人　× ' + r.x + '人'),
+        h('div', { class: 'small', style: 'opacity:.9;margin-top:4px' }, '来れる人：' + S.members.filter(function (m) { return r.d.answers[m.id] === '○' || r.d.answers[m.id] === '△'; }).map(function (m) { return m.name + (r.d.answers[m.id] === '△' ? '(△)' : ''); }).join('、')),
+        isAdmin() ? h('div', { class: 'row', style: 'gap:8px;margin-top:10px' },
+          h('button', { class: 'btn small', style: 'background:#fff;color:var(--navy)', onclick: function () { ui.tab = 'live'; render(); window.scrollTo(0, 0); } }, '当日タブへ'),
+          dec.manual ? h('button', { class: 'btn small ghost', style: 'background:transparent;color:#fff;border-color:rgba(255,255,255,.5)', onclick: function () { decideDate(null); } }, '決定を取り消す') : null) : null));
+    } else {
+      var dl = deadlineText();
+      out.push(h('div', { class: 'card' },
+        h('div', { style: 'font-weight:800' }, '候補日を出して、○△×で答えよう'),
+        h('div', { class: 'muted small', style: 'margin-top:3px' },
+          dl ? '締め切り：' + dl + '。締め切ったら、いちばん票が多い日に自動で決まります（○＝2点、△＝1点）。'
+             : '締め切りはまだ決まっていません。いまの1位が上に出ます。'),
+        ranked.length && ranked[0].score > 0 ? h('div', { style: 'margin-top:8px;font-weight:700' }, 'いまの1位：', h('span', { style: 'color:var(--green)' }, dateText(ranked[0].d))) : null));
+    }
+
+    if (!closed()) {
+      if (S.live.dayMode) out.push(h('div', { class: 'day-banner' }, '当日モード中のため、候補日は出せません'));
+      out.push(h('div', { class: 'row', style: 'margin-bottom:10px' },
+        S.live.dayMode ? null : h('button', { class: 'btn grow', onclick: function () { needLogin(openAddDate); } }, '＋ 候補日を出す'),
+        h('button', { class: 'btn ghost', onclick: openShare }, 'LINE用にまとめる')));
+      var un = unansweredCount();
+      if (un) out.push(h('div', { class: 'muted small', style: 'margin:0 2px 10px;color:var(--red);font-weight:700' }, 'まだ答えていない日が ' + un + ' 件あります'));
+      if (!me && S.dates.length) out.push(h('div', { class: 'muted small', style: 'margin:0 2px 10px' }, '答えるには、名前を選んでください'));
+    }
+
+    if (!S.dates.length) out.push(h('div', { class: 'empty-state' }, h('div', { class: 'em' }, '🗓'), '候補日はまだありません。都合のいい日を出してみよう'));
+    var byDate = ranked.slice().sort(function (a, b) { return (a.d.date + a.d.label) < (b.d.date + b.d.label) ? -1 : 1; });
+    byDate.forEach(function (r) { out.push(dateCard(r, dec)); });
+    return out;
+  }
+
+  function dateCard(r, dec) {
+    var d = r.d, x = ymd(d.date), n = S.members.length || 1;
+    var mine = me ? d.answers[me.id] : '';
+    var isTop = dec ? dec.r.d.id === d.id : r.rank === 1;
+    var open = !!ui.open[d.id];
+    var lock = closed();
+    var ansRow = me && !lock ? h('div', { class: 'ans' }, [['○', 'o'], ['△', 't'], ['×', 'x']].map(function (a) {
+      var on = mine === a[0];
+      return h('button', { class: (on ? 'on ' : '') + a[1], onclick: function () { answer(d, on ? '' : a[0]); } }, a[0]);
+    })) : null;
+    var groups = [['○', 'o'], ['△', 't'], ['×', 'x']].map(function (a) {
+      var names = S.members.filter(function (m) { return d.answers[m.id] === a[0]; }).map(function (m) { return m.name; });
+      return h('div', null, h('b', { class: a[1], style: 'color:' + ({ o: 'var(--green)', t: '#a2600c', x: 'var(--red)' })[a[1]] }, a[0] + ' '), names.join('、') || '—');
+    });
+    var noAns = S.members.filter(function (m) { return !d.answers[m.id]; }).map(function (m) { return m.name; });
+    groups.push(h('div', { class: 'muted' }, '未回答 ', noAns.join('、') || '—'));
+
+    return h('div', { class: 'card date' + (isTop ? ' top' : '') },
+      h('div', { class: 'dbox' }, h('div', { class: 'md' }, x.m + '/' + x.d), h('div', { class: 'wd' + (x.wd === 0 ? ' sun' : x.wd === 6 ? ' sat' : '') }, WD[x.wd])),
+      h('div', { class: 'grow' },
+        h('div', { class: 'row between' },
+          h('div', { style: 'font-weight:800' }, d.label || '時間帯指定なし'),
+          r.rank && r.rank <= 3 ? h('span', { class: 'rank' }, (dec && isTop) ? '決定' : r.rank + '位') : null),
+        h('div', { class: 'counts' }, h('span', { class: 'o' }, '○' + r.o), h('span', { class: 't' }, '△' + r.t), h('span', { class: 'x' }, '×' + r.x), h('span', { class: 'n' }, '未' + r.none)),
+        h('div', { class: 'bar' },
+          h('i', { style: 'width:' + (r.o / n * 100) + '%;background:var(--green)' }),
+          h('i', { style: 'width:' + (r.t / n * 100) + '%;background:var(--amber)' }),
+          h('i', { style: 'width:' + (r.x / n * 100) + '%;background:#c3c7d2' })),
+        h('div', { class: 'cover' }, r.cover.map(function (c) {
+          return h('span', { class: 'chip' + (c.n ? '' : ' zero') }, INST[c.i].short + ' ' + c.n);
+        })),
+        ansRow,
+        h('div', { class: 'row between', style: 'margin-top:4px' },
+          h('button', { class: 'linkish', onclick: function () { ui.open[d.id] = !open; render(); } }, open ? 'たたむ' : 'だれが来れる？'),
+          me && !lock ? h('button', { class: 'linkish', onclick: function () { removeDate(d); } }, 'この候補を消す') : null,
+          isAdmin() && !(dec && dec.manual && dec.r.d.id === d.id) ? h('button', { class: 'linkish', style: 'color:var(--teal);font-weight:800', onclick: function () { decideDate(d); } }, 'この日に決定（管理者）') : null),
+        open ? h('div', { class: 'whos' }, groups) : null));
+  }
+
+  /** 候補日を開催日に決める（null で取り消す）。決まると当日タブが開けるようになる */
+  function decideDate(d) {
+    var title = d ? dateText(d) + ' に決定しますか？' : '日程の決定を取り消しますか？';
+    var body = d ? '開催日をこの日にして、候補日の受付と回答を締め切ります。' + (d.label ? '開始時刻も ' + d.label.replace(/〜.*$/, '') + ' にします。' : '') + '当日タブが開けるようになります。'
+                 : '開催日が空に戻り、候補日の受付と回答がまた開きます（締め切り日を過ぎていれば、票がいちばん多い日になります）。';
+    modal(title, [h('div', null, body)],
+      [h('button', { class: 'btn ghost', onclick: closeModal }, 'やめる'),
+       h('button', { class: 'btn', onclick: function () {
+         api('adminDecideDate', { auth: me, dateId: d ? d.id : '' }).then(function (r) {
+           S = r.state; closeModal(); render(); toast(d ? '開催日を決めました' : '決定を取り消しました');
+         }).catch(adminFail);
+       } }, d ? '決定する' : '取り消す')]);
+  }
+
+  function answer(d, v) {
+    api('answerDate', { auth: me, dateId: d.id, value: v }).then(function (r) { S = r.state; render(); }).catch(fail);
+  }
+  function removeDate(d) {
+    modal('この候補日を消しますか？', [h('div', null, dateText(d) + ' と、その日への回答を消します。')],
+      [h('button', { class: 'btn ghost', onclick: closeModal }, 'やめる'),
+       h('button', { class: 'btn', style: 'background:var(--red)', onclick: function () {
+         api('deleteDate', { auth: me, dateId: d.id }).then(function (r) { S = r.state; closeModal(); render(); toast('消しました'); }).catch(fail);
+       } }, '消す')]);
+  }
+  function openAddDate() {
+    var err = h('div');
+    var today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+    var date = h('input', { type: 'date', min: today });
+    var start = h('input', { type: 'time', step: 900 });
+    var end = h('input', { type: 'time', step: 900 });
+    var times = h('div', { class: 'row', style: 'gap:8px;align-items:center' }, h('div', { class: 'grow' }, start), h('span', { class: 'muted' }, '〜'), h('div', { class: 'grow' }, end));
+    modal('候補日を出す', [err, field('日付', date), field('時間（なくてもOK）', times, '開始だけでもOK。空のままなら「時間指定なし」。出した日は、自分は自動で○になります')],
+      [h('button', { class: 'btn ghost', onclick: closeModal }, 'やめる'),
+       h('button', { class: 'btn', onclick: function () {
+         api('addDate', { auth: me, date: date.value, start: start.value, end: end.value })
+           .then(function (r) { S = r.state; closeModal(); render(); toast('候補日を出しました'); })
+           .catch(function (e) { showErr(err, e); });
+       } }, '出す')]);
+  }
+
+  /* ---------- 当日（タイムテーブル・進行） ---------- */
+  var ADMIN_STORE = 'sessionPortal.admin.v1' + NS;
+  try { localStorage.removeItem(ADMIN_STORE); } catch (e) {} // 前の「管理者の番号」方式の保存は使わない
+  /** 読み込み時に渡す情報（管理者のときだけ、管理者の確認に使う） */
+  // ログインはない。演者かどうかは「あなたは演者ですか？」で選び、その端末に覚えておく。
+  // me は「いつもの名前」（曲を出したりパートに入ったりするときに、最初から選ばれている名前）。
+  var PERF_STORE = 'sessionPortal.perf.v1' + NS, ADMIN_AUTH_STORE = 'sessionPortal.adminAuth.v1' + NS;
+  var perfMode = (function () { try { return localStorage.getItem(PERF_STORE) === '1'; } catch (e) { return false; } })();
+  var adminAuth = (function () { try { return JSON.parse(localStorage.getItem(ADMIN_AUTH_STORE) || 'null'); } catch (e) { return null; } })();
+  function setPerf(v) { perfMode = !!v; try { v ? localStorage.setItem(PERF_STORE, '1') : localStorage.removeItem(PERF_STORE); } catch (e) {} }
+  function setAdminAuth(v) { adminAuth = v; try { v ? localStorage.setItem(ADMIN_AUTH_STORE, JSON.stringify(v)) : localStorage.removeItem(ADMIN_AUTH_STORE); } catch (e) {} }
+  function viewer() { return { auth: adminAuth || null }; }
+  /** 画面の隅の「管理者」から番号を入れて入っているか */
+  function isAdmin() { return !!adminAuth; }
+  var clockOffset = 0; // サーバーの時計 − この端末の時計
+  function syncClock(iso) { var t = Date.parse(iso); if (!isNaN(t)) clockOffset = t - Date.now(); }
+  function nowMs() { return Date.now() + clockOffset; }
+  function jst(date, hm) {
+    if (!date) return null;
+    var p = String(hm || '13:00').split(':');
+    var t = Date.parse(date + 'T' + ('0' + p[0]).slice(-2) + ':' + ('0' + (p[1] || '0')).slice(-2) + ':00+09:00');
+    return isNaN(t) ? null : t;
+  }
+  function hm(ms) { var d = new Date(ms + 9 * 3600000); return d.getUTCHours() + ':' + ('0' + d.getUTCMinutes()).slice(-2); }
+  function todayJst() { return new Date(nowMs() + 9 * 3600000).toISOString().slice(0, 10); }
+  function applyLive(r) { S.timetable = r.timetable; S.live = r.live; S.settings.groupName = r.groupName || S.settings.groupName; syncClock(r.now); }
+
+  function players(r) {
+    return S.parts.map(function (p) { return { p: p, v: String(r.parts[p] || '').trim() }; })
+      .filter(function (x) { return x.v && !/^[×✕xX✖\-－]$/.test(x.v); });
+  }
+  function isPlain(r) { return !players(r).length; }
+
+  function timeline() {
+    var L = S.live, T = S.timetable || [];
+    var slot = L.slotMinutes || 15, base = jst(L.eventDate, L.startTime);
+    var rows = T.map(function (r, i) { return { r: r, i: i, dur: (r.minutes || slot) * 60000 }; });
+    var t = base;
+    rows.forEach(function (x) { x.sched = t; x.est = t; if (t !== null) t += x.dur; });
+    var now = nowMs(), cur = -1, state, manual = false;
+    if (!rows.length) state = 'empty';
+    else if (L.liveEnded) state = 'ended';
+    else if (L.liveIndex !== '' && rows[+L.liveIndex]) {
+      manual = true; cur = +L.liveIndex; state = 'live';
+      var st = Date.parse(L.liveStartedAt); if (isNaN(st)) st = now;
+      rows[cur].est = st;
+      var e = Math.max(st + rows[cur].dur, now);
+      for (var j = cur + 1; j < rows.length; j++) { rows[j].est = e; e += rows[j].dur; }
+    } else if (base === null) state = 'nodate';
+    else if (now < base) state = 'before';
+    else {
+      cur = rows.findIndex(function (x) { return now >= x.sched && now < x.sched + x.dur; });
+      state = cur >= 0 ? 'live' : 'after';
+    }
+    rows.forEach(function (x) {
+      x.status = (state === 'ended' || state === 'after') ? 'done' : cur < 0 ? 'next' : x.i < cur ? 'done' : x.i === cur ? 'now' : 'next';
+    });
+    var delay = 0;
+    if (manual && base !== null) { var ref = rows[cur + 1] || rows[cur]; delay = Math.round((ref.est - ref.sched) / 60000); }
+    return { rows: rows, cur: cur, state: state, manual: manual, base: base, now: now, delay: delay };
+  }
+
+  function ppChip(x, q, dark) {
+    var c = INST[S.partInstrument[x.p]] || { c: '#555' };
+    var backing = /打ち込み/.test(x.v);
+    var hit = q && x.v.toLowerCase().indexOf(q) >= 0;
+    return h('span', { class: 'pp' + (backing ? ' backing' : '') + (hit ? ' hit' : '') }, h('b', { style: backing || dark ? '' : 'color:' + c.c }, x.p), x.v);
+  }
+
+  function hasInfo() {
+    var I = S.live && S.live.info;
+    return !!I && !!(I.flow.length || I.venue || I.fee || I.requests.length || I.rules.length || I.notes.length || I.audienceFlow.length || I.audienceFee);
+  }
+  /** 当日タブを開けるか：開催日が決まっている（settings の eventDate か日程の投票）か、管理者 */
+  function liveOpen() { return !!(S && S.live && (S.live.eventDate || isAdmin())); }
+  function viewLive() {
+    if (!liveOpen()) {
+      mount('admin-slot', null);
+      return [h('div', { class: 'empty-state' }, h('div', { class: 'em' }, '🗓'), '開催日はまだ決まっていません。', h('br'), '決まったら、ここに当日の案内とタイムテーブルが出ます'),
+        h('div', { class: 'row wrap', style: 'justify-content:center;gap:14px;margin-top:14px' },
+          isAdmin() ? h('button', { class: 'linkish', onclick: openSchedule }, '開催日を決める（管理者）') : null,
+          ui.audience ? h('button', { class: 'linkish', onclick: openPerfAsk }, '出演者の方はこちら') : null)];
+    }
+    var q = h('input', { type: 'search', placeholder: '名前か曲名で探す', value: ui.q || '', oninput: function () { ui.q = q.value; updateLive(); } });
+    var my = myself();
+    var out = [
+      h('div', { class: 'row', style: 'justify-content:flex-end;margin:-4px 0 6px' },
+        (S.timetable || []).length ? h('button', { class: 'btn ghost small', onclick: exportTimetableImage }, '🖼 タイムテーブルを画像で保存') : null),
+      isAdmin() && !S.live.ttFixed ? h('div', { class: 'day-banner', style: 'display:flex;gap:8px;align-items:center' },
+        h('span', { class: 'grow' }, '下書きです。確定するまで、タイムテーブルは管理者にしか見えません'),
+        h('button', { class: 'btn small', onclick: openFixTimetable }, '確定する')) : null,
+      h('div', { id: 'live-hero' }),
+      h('div', { class: 'search' }, q,
+        my ? h('button', { class: 'btn ghost small', onclick: function () { ui.q = my.name; q.value = my.name; updateLive(); } }, '自分の出番') : null,
+        h('button', { class: 'btn ghost small', onclick: function () { ui.q = ''; q.value = ''; updateLive(); } }, 'すべて')),
+      h('div', { id: 'live-list' }),
+      h('div', { class: 'row wrap', style: 'justify-content:center;gap:14px;margin-top:14px' },
+        S.appUrl ? h('button', { class: 'linkish', onclick: function () {
+          openCopy('お客さんに送るURL', 'このURLをそのまま送れます。「演者の方」を押さなければ、ホームの案内（観覧者向け）とタイムテーブルだけが表示されます', S.appUrl);
+        } }, 'お客さんに送るURL') : null,
+        h('button', { class: 'linkish', style: 'opacity:.6', onclick: openAdminLogin }, isAdmin() ? '管理者メニュー' : '管理者'))
+    ];
+    return out;
+  }
+
+  function infoFlowState(flow) {
+    var L = S.live, now = nowMs();
+    if (!L.eventDate || todayJst() !== L.eventDate) return flow.map(function () { return ''; });
+    var cur = -1;
+    flow.forEach(function (f, i) { var t = f.time ? jst(L.eventDate, f.time) : null; if (t !== null && now >= t) cur = i; });
+    return flow.map(function (f, i) { return cur < 0 ? '' : i < cur ? 'done' : i === cur ? 'now' : ''; });
+  }
+  /** 演者向けを出すか：演者メニューを出しているか（管理者は切り替えて確かめられる） */
+  function infoForPerformer() {
+    if (ui.audience) return false;
+    if (isAdmin() && ui.infoAs) return ui.infoAs === 'perf';
+    return true;   // 演者メニューを出していれば演者向け
+  }
+  function viewInfo() {
+    var I = S.live.info, L = S.live, out = [], perf = infoForPerformer();
+    var flow = perf ? I.flow : I.audienceFlow;
+    var fee = perf ? I.fee : I.audienceFee;
+    var any = perf ? hasInfo() : !!(I.venue || flow.length || fee || I.rules.length || L.eventDate);
+    out.push(h('div', { class: 'sec-h' }, h('div', { class: 'row', style: 'align-items:center;gap:8px' }, h('h2', null, I.title),
+        h('span', { class: 'chip', style: perf ? 'background:var(--teal-bg);color:var(--teal)' : '' }, perf ? '演者向け' : 'ご来場の方へ')),
+      isAdmin() ? h('button', { class: 'linkish small', onclick: openInfoEdit }, '編集') : null));
+    if (isAdmin() && !ui.audience) {
+      out.push(h('div', { class: 'seg', style: 'margin-bottom:10px' }, [['perf', '演者向け'], ['aud', '観覧者向け']].map(function (x) {
+        return h('button', { class: (perf ? 'perf' : 'aud') === x[0] ? 'on' : '', onclick: function () { ui.infoAs = x[0]; render(); } }, x[1] + 'の表示');
+      })));
+    }
+    if (!any) {
+      out.push(h('div', { class: 'card muted small' }, '案内はまだありません。' + (isAdmin() ? '「編集」から書けます' : '')));
+    } else {
+      var tiles = [];
+      // 場所はホーム上の「次のセッション」に出すので、開催日が決まっていないときだけここに出す
+      if (I.venue && !L.eventDate) tiles.push(h('div', { class: 'info-tile' }, h('div', { class: 'ic' }, '📍'), h('div', { class: 'k' }, '場所'),
+        I.venueUrl ? h('a', { class: 'v', href: I.venueUrl, target: '_blank', rel: 'noopener' }, I.venue + ' ›') : h('div', { class: 'v' }, I.venue)));
+      if (fee) tiles.push(h('div', { class: 'info-tile' }, h('div', { class: 'ic' }, '💰'), h('div', { class: 'k' }, perf ? '参加費' : '観覧料'), h('div', { class: 'v' }, fee)));
+      if (tiles.length) out.push(h('div', { class: 'info-tiles', style: 'grid-template-columns:repeat(' + tiles.length + ',1fr)' }, tiles));
+      if (flow.length) {
+        var fs = infoFlowState(flow);
+        out.push(h('div', { class: 'card' }, h('div', { class: 'info-h' }, '🕒 ' + (perf ? '当日の流れ' : '時間')),
+          h('ul', { class: 'flow' }, flow.map(function (f, i) {
+            return h('li', { class: fs[i] }, h('span', { class: 't' }, f.time), h('span', { class: 'd' }), h('span', { class: 'x' }, f.text));
+          }))));
+      }
+      if (I.rules.length) out.push(h('div', { class: 'card rules' }, h('div', { class: 'info-h' }, '⚠️ 大事なルール'),
+        h('ul', { class: 'ilist' }, I.rules.map(function (t) { return h('li', null, t); }))));
+      if (perf && I.requests.length) out.push(h('div', { class: 'card' }, h('div', { class: 'info-h' }, '🙏 演者の方へお願い'),
+        h('ul', { class: 'ilist' }, I.requests.map(function (t) { return h('li', null, t); }))));
+      if (perf) I.notes.forEach(function (t) { out.push(h('div', { class: 'note-line' }, h('span', null, 'ℹ️'), h('span', null, t))); });
+      if (I.venueUrl) out.push(h('a', { class: 'btn ghost block', style: 'text-align:center;text-decoration:none;margin-top:4px', href: I.venueUrl, target: '_blank', rel: 'noopener' }, '📍 地図・アクセスを開く'));
+      if (!perf) out.push(h('div', { class: 'muted small', style: 'text-align:center;margin-top:12px' }, '出演する方は、右上の「演者の方」を押すと演者向けの案内（集合時刻・お願いなど）が出ます'));
+    }
+    return out;
+  }
+
+  /* ---------- ホーム ---------- */
+  function dayLabel(date) { var x = ymd(date); return x.m + '/' + x.d + '（' + WD[x.wd] + '）'; }
+  function daysUntil(date) { var t = Date.parse(todayJst() + 'T00:00:00Z'), d = Date.parse(date + 'T00:00:00Z'); return Math.round((d - t) / 86400000); }
+  function homeHero() {
+    var L = S.live, I = L.info || {}, my = myself();
+    var tl = L.eventDate ? timeline() : null;
+    if (tl && tl.state === 'live' && tl.cur >= 0 && tl.rows[tl.cur]) {
+      var r = tl.rows[tl.cur].r;
+      return h('div', { class: 'home-hero' }, h('div', { class: 'lab' }, h('span', { class: 'live-dot' }), 'いま演奏中'),
+        h('div', { class: 'big', style: 'font-size:22px' }, r.title || '（曲名なし）'),
+        h('button', { class: 'btn block', onclick: function () { ui.tab = 'live'; render(); window.scrollTo(0, 0); } }, 'タイムテーブル・進行を見る'));
+    }
+    if (L.eventDate) {
+      var n = daysUntil(L.eventDate);
+      var cd = n > 0 ? 'あと' + n + '日' : n === 0 ? '今日！' : '終了しました';
+      var sub = [];
+      if (L.startTime) sub.push(L.startTime + '〜' + (L.endTime || ''));
+      if (I.venue) sub.push(I.venueUrl ? h('a', { href: I.venueUrl, target: '_blank', rel: 'noopener' }, I.venue) : I.venue);
+      return h('div', { class: 'home-hero' }, h('div', { class: 'lab' }, n < 0 ? '前回のセッション' : '次のセッション'),
+        h('div', { class: 'big' }, dayLabel(L.eventDate), h('span', { class: 'cd' }, cd)),
+        sub.length ? h('div', { class: 'sub' }, sub.reduce(function (a, x, i) { if (i) a.push(' ・ '); a.push(x); return a; }, [])) : null,
+        (S.timetable || []).length && n >= 0 ? h('button', { class: 'btn block', onclick: function () { ui.tab = 'live'; render(); window.scrollTo(0, 0); } }, '🎸 タイムテーブルを見る') : null);
+    }
+    var un = ui.audience ? 0 : unansweredCount();
+    return h('div', { class: 'home-hero' }, h('div', { class: 'lab' }, '次のセッション'),
+      h('div', { class: 'big', style: 'font-size:22px' }, '日程を調整中です'),
+      !S.settings.showDates ? h('div', { class: 'sub' }, '決まりしだい、ここでお知らせします') : null,
+      ui.audience || !S.settings.showDates ? null : h('div', { class: 'sub' }, (S.dates || []).length ? '候補日に○△×で答えてください' : '候補日を出してください'),
+      ui.audience || !S.settings.showDates ? null : h('button', { class: 'btn block', onclick: function () { ui.tab = 'dates'; render(); window.scrollTo(0, 0); } }, '日程を見る' + (my && un ? '（未回答 ' + un + '）' : '')),
+      !ui.audience && !S.settings.showDates && isAdmin() ? h('button', { class: 'btn block', onclick: openSchedule }, '開催日を決める（管理者）') : null);
+  }
+  function myStatus() {
+    var my = myself(); if (!my) return null;
+    var mine = S.songs.filter(function (x) { return Object.keys(x.entries).some(function (p) { return x.entries[p].indexOf(my.id) >= 0; }); });
+    var ok = mine.filter(function (x) { return songInfo(x).ok; }).length;
+    var un = unansweredCount();
+    return h('div', { class: 'mystat' },
+      h('button', { onclick: function () { ui.tab = 'songs'; ui.songFilter = 'mine'; render(); window.scrollTo(0, 0); } }, h('b', null, mine.length + '曲'), h('span', null, '参加中（成立 ' + ok + '）')),
+      S.settings.showDates ? h('button', { class: un ? 'warn' : '', onclick: function () { ui.tab = 'dates'; render(); window.scrollTo(0, 0); } }, h('b', null, un ? un + '件' : 'OK'), h('span', null, un ? '日程の未回答' : '日程は回答済み'))
+        : h('button', { onclick: function () { ui.tab = 'songs'; ui.songFilter = 'open'; render(); window.scrollTo(0, 0); } }, h('b', null, S.songs.filter(function (x) { return songInfo(x).openForMe; }).length + '曲'), h('span', null, '自分のパートが空き')));
+  }
+  /** URLだけリンクにして、ほかは文字のまま入れる */
+  function linkify(text) {
+    var out = [], re = /https?:\/\/[^\s<>"'）)]+/g, last = 0, m;
+    while ((m = re.exec(text))) {
+      if (m.index > last) out.push(document.createTextNode(text.slice(last, m.index)));
+      out.push(h('a', { href: m[0], target: '_blank', rel: 'noopener' }, m[0]));
+      last = m.index + m[0].length;
+    }
+    if (last < text.length) out.push(document.createTextNode(text.slice(last)));
+    return out;
+  }
+  function viewNotices(perf) {
+    var all = (S.notices || []).filter(function (n) { return perf || n.audience === 'all'; });
+    if (!all.length && !isAdmin()) return [];
+    var shown = ui.allNotices ? all : all.slice(0, 3);
+    var out = [h('div', { class: 'sec-h' }, h('h2', null, '📢 お知らせ'),
+      isAdmin() ? h('button', { class: 'linkish small', onclick: openNoticeAdd }, '＋ 書く') : null)];
+    if (!all.length) { out.push(h('div', { class: 'card muted small' }, 'お知らせはまだありません。「＋ 書く」から書けます')); return out; }
+    out.push(h('div', { class: 'card', style: 'padding:0' }, shown.map(function (n) {
+      var d = String(n.createdAt || '').slice(0, 10);
+      return h('div', { class: 'notice' },
+        h('div', { class: 'meta' }, d ? dayLabel(d) : '', n.audience === 'perf' ? h('span', { class: 'chip', style: 'background:var(--teal-bg);color:var(--teal)' }, '演者向け') : null,
+          isAdmin() ? h('button', { class: 'linkish small', style: 'margin-left:auto', onclick: function () {
+            if (!confirm('このお知らせを消しますか？')) return;
+            api('adminDeleteNotice', { auth: me, id: n.id }).then(function (r) { S = r.state; render(); toast('消しました'); }).catch(adminFail);
+          } }, '消す') : null),
+        h('div', { class: 'body' }, linkify(n.body)));
+    })));
+    if (all.length > 3) out.push(h('button', { class: 'linkish', style: 'display:block;margin:6px auto 0', onclick: function () { ui.allNotices = !ui.allNotices; render(); } },
+      ui.allNotices ? '閉じる' : 'ほかのお知らせも見る（全' + all.length + '件）'));
+    return out;
+  }
+  function openNoticeAdd() {
+    var err = h('div');
+    var body = h('textarea', { rows: 6, maxlength: 1000, placeholder: '例：1/3の集合は12時です。機材は最低限でお願いします！' });
+    var aud = h('select', null, h('option', { value: 'all' }, '全員（観覧者にも出す）'), h('option', { value: 'perf' }, '演者だけ（演者メニューを出している人）'));
+    modal('お知らせを書く', [err, field('内容', body, 'URLを書くとリンクになります'), field('だれに出すか', aud)],
+      [h('button', { class: 'btn ghost', onclick: closeModal }, 'やめる'),
+       h('button', { class: 'btn', onclick: function () {
+         api('adminAddNotice', { auth: me, body: body.value, audience: aud.value })
+           .then(function (r) { S = r.state; closeModal(); render(); toast('お知らせを出しました'); })
+           .catch(function (e) { showErr(err, e);  });
+       } }, '出す')]);
+  }
+  function viewHome() {
+    var perf = infoForPerformer(), out = [homeHero()];
+    if (!ui.audience) out.push(myStatus());
+    out = out.concat(viewNotices(perf));
+    if (hasInfo() || isAdmin()) out = out.concat(viewInfo());
+    out.push(h('div', { class: 'row wrap', style: 'justify-content:center;gap:14px;margin-top:18px' },
+      !ui.audience && S.appUrl ? h('button', { class: 'linkish', onclick: function () {
+        openCopy('お客さんに送るURL', 'このURLをそのまま送れます。「演者の方」を押さなければ、ホームの案内（観覧者向け）とタイムテーブルだけが表示されます', S.appUrl);
+      } }, 'お客さんに送るURL') : null,
+      h('button', { class: 'linkish', style: 'opacity:.6', onclick: openAdminLogin }, isAdmin() ? '管理者メニュー' : '管理者'),
+      ui.audience ? h('button', { class: 'linkish', onclick: openPerfAsk }, '出演者の方はこちら（曲・メンバー）') : null));
+    return out;
+  }
+  function openInfoEdit() {
+    var I = S.live.info, err = h('div');
+    var ta = function (v, rows, ph) { return h('textarea', { rows: rows, placeholder: ph }, v); };
+    var title = h('input', { type: 'text', maxlength: 40, value: I.title });
+    var flow = ta(I.flow.map(function (f) { return (f.time ? f.time + ' ' : '') + f.text; }).join('\n'), 4, '12:00 会場入り・準備\n13:00 演奏スタート');
+    var venue = h('input', { type: 'text', maxlength: 60, value: I.venue, placeholder: '例：久留米 RISE UP' });
+    var url = h('input', { type: 'url', maxlength: 300, value: I.venueUrl, placeholder: 'https://…' });
+    var fee = h('input', { type: 'text', maxlength: 40, value: I.fee, placeholder: '例：3500円' });
+    var aflow = ta(I.audienceFlow.map(function (f) { return (f.time ? f.time + ' ' : '') + f.text; }).join('\n'), 3, '13:00 開演\n18:15 終演');
+    var afee = h('input', { type: 'text', maxlength: 40, value: I.audienceFee, placeholder: '例：無料（ワンドリンク600円）' });
+    var rules = ta(I.rules.join('\n'), 3, '1行に1つ');
+    var reqs = ta(I.requests.join('\n'), 3, '1行に1つ');
+    var notes = ta(I.notes.join('\n'), 2, '1行に1つ');
+    var sec = function (t) { return h('div', { style: 'font-weight:800;margin:14px 0 6px;padding-top:10px;border-top:1px solid var(--line)' }, t); };
+    modal('案内を編集', [err, field('見出し', title), field('場所', venue), field('地図・アクセスのURL', url),
+      field('大事なルール（全員に表示・赤で目立たせます）', rules),
+      sec('演者向け（演者メニューを出している人に表示）'),
+      field('当日の流れ', flow, '1行に「時刻 内容」。当日は今の行に「いまここ」が付きます'), field('参加費', fee),
+      field('お願い', reqs), field('そのほかのお知らせ', notes),
+      sec('観覧者向け（演者メニューを出していない人に表示）'),
+      field('時間', aflow, '空なら観覧者には時間を出しません'), field('観覧料', afee, '空なら出しません')],
+      [h('button', { class: 'btn ghost', onclick: closeModal }, 'やめる'),
+       h('button', { class: 'btn', onclick: function () {
+         api('adminUpdateInfo', { auth: me, infoTitle: title.value, infoFlow: flow.value, infoVenue: venue.value, infoVenueUrl: url.value,
+           infoFee: fee.value, infoRules: rules.value, infoRequests: reqs.value, infoNotes: notes.value, infoAudienceFlow: aflow.value, infoAudienceFee: afee.value })
+           .then(function (r) { applyLive(r); closeModal(); render(); toast('案内を保存しました'); })
+           .catch(function (e) { showErr(err, e);  });
+       } }, '保存')]);
+  }
+  function openDayMode() {
+    var cur = S.live.dayModeSetting || '';
+    var b = function (v, label, sub) {
+      return h('button', { class: 'btn block ' + (cur === v ? '' : 'ghost'), style: 'margin-bottom:8px;text-align:left', onclick: function () {
+        api('adminSetDayMode', { auth: me, mode: v }).then(function (r) { applyLive(r); closeModal(); render(); toast('当日モード：' + label); }).catch(adminFail);
+      } }, label, h('div', { class: 'small', style: 'font-weight:400;opacity:.8' }, sub));
+    };
+    modal('当日モード（いま：' + (S.live.dayMode ? 'ON' : 'OFF') + '）', [
+      h('div', { class: 'muted small', style: 'margin-bottom:10px' }, 'ONの間は、曲と候補日を出せなくなり、開いたときに「当日」タブが最初に出ます。'),
+      b('', '自動', '開催日（settings の eventDate）の日だけON'),
+      b('ON', 'いつもON', '今すぐ締め切りたいとき'),
+      b('OFF', 'いつもOFF', '開催日でも提案を受け付ける')
+    ], [h('button', { class: 'btn ghost', onclick: closeModal }, '閉じる')]);
+  }
+
+  function updateLive() {
+    if (!liveOpen()) return;
+    var heroEl = document.getElementById('live-hero'), listEl = document.getElementById('live-list');
+    if (!heroEl || !listEl) return;
+    var tl = timeline();
+    var qv = String(ui.q || '').trim().toLowerCase();
+    heroEl.textContent = ''; heroEl.appendChild(heroCard(tl));
+
+    var shown = tl.rows.filter(function (x) {
+      if (!qv) return true;
+      var r = x.r;
+      return [r.title].concat(S.parts.map(function (p) { return r.parts[p]; })).some(function (v) { return String(v || '').toLowerCase().indexOf(qv) >= 0; });
+    });
+    listEl.textContent = '';
+    if (qv) {
+      var mine = shown.filter(function (x) { return !isPlain(x.r); });
+      listEl.appendChild(h('div', { class: 'muted small', style: 'margin:0 2px 8px;font-weight:700' }, '「' + ui.q.trim() + '」が出る曲：' + mine.length + '曲'));
+    }
+    if (tl.state === 'empty') listEl.appendChild(h('div', { class: 'empty-state' }, h('div', { class: 'em' }, '🕒'), 'タイムテーブルはまだありません'));
+    var done = shown.filter(function (x) { return x.status === 'done'; });
+    var foldDone = !qv && !ui.showDone && done.length && done.length < shown.length;
+    if (foldDone) listEl.appendChild(h('button', { class: 'btn ghost small block', style: 'margin-bottom:10px', onclick: function () { ui.showDone = true; updateLive(); } }, '終わった曲を表示（' + done.length + '曲）'));
+    shown.forEach(function (x) { if (!(foldDone && x.status === 'done')) listEl.appendChild(ttRow(x, tl, qv)); });
+
+    var admin = isAdmin() && tl.state !== 'empty';
+    document.getElementById('view').classList.toggle('has-admin', !!admin);
+    mount('admin-slot', admin ? adminBar(tl) : null);
+  }
+
+  function heroCard(tl) {
+    var L = S.live, rows = tl.rows;
+    var dl = L.eventDate ? (function () { var x = ymd(L.eventDate); return x.m + '/' + x.d + '(' + WD[x.wd] + ') ' + L.startTime + ' 開始'; })() : '';
+    if (tl.state === 'empty') return h('div', { class: 'card hero' }, h('div', { class: 'lab' }, 'TIMETABLE'), h('div', { class: 'np' }, 'タイムテーブル準備中'), dl ? h('div', { class: 'meta' }, dl) : null);
+    if (tl.state === 'nodate') return h('div', { class: 'card hero' }, h('div', { class: 'lab' }, 'TIMETABLE'), h('div', { class: 'np' }, '全' + rows.length + '曲'), h('div', { class: 'meta' }, '開催日が決まったら時刻が出ます'));
+    if (tl.state === 'ended' || tl.state === 'after') {
+      return h('div', { class: 'card hero' }, h('div', { class: 'lab' }, 'FINISHED'), h('div', { class: 'np' }, 'おつかれさまでした！'), h('div', { class: 'meta' }, '全' + rows.filter(function (x) { return !isPlain(x.r); }).length + '曲、終了しました'));
+    }
+    if (tl.state === 'before') {
+      var left = tl.base - tl.now, sameDay = L.eventDate === todayJst();
+      var first = rows.find(function (x) { return !isPlain(x.r); }) || rows[0];
+      var hh = Math.floor(left / 3600000), mm = Math.ceil((left % 3600000) / 60000);
+      if (mm === 60) { hh++; mm = 0; }
+      return h('div', { class: 'card hero' },
+        h('div', { class: 'lab' }, 'COMING UP'),
+        h('div', { class: 'np' }, sameDay ? '開演まで あと ' + (hh ? hh + '時間' : '') + mm + '分' : dl),
+        h('div', { class: 'meta' }, h('span', null, sameDay ? dl : '全' + rows.filter(function (x) { return !isPlain(x.r); }).length + '曲')),
+        h('div', { class: 'next' }, '1曲目：' + first.r.title));
+    }
+    var c = rows[tl.cur], n = rows[tl.cur + 1];
+    var el = Math.max(0, tl.now - c.est), pct = Math.min(100, el / c.dur * 100);
+    var over = el > c.dur;
+    var dtag = !tl.manual ? h('span', { class: 'delay' }, '時刻どおりに表示中') :
+      tl.delay >= 3 ? h('span', { class: 'delay late' }, '約' + tl.delay + '分押し') :
+      tl.delay <= -3 ? h('span', { class: 'delay early' }, '約' + (-tl.delay) + '分巻き') : h('span', { class: 'delay' }, 'ほぼ予定どおり');
+    return h('div', { class: 'card hero' },
+      h('div', { class: 'lab' }, h('span', { class: 'live-dot' }), isPlain(c.r) ? 'NOW' : 'NOW PLAYING　No.' + (c.r.no || '-')),
+      h('div', { class: 'np' }, c.r.title),
+      h('div', { class: 'pps', style: 'display:flex;flex-wrap:wrap;gap:4px' }, players(c.r).map(function (x) { return ppChip(x, '', true); })),
+      h('div', { class: 'prog' }, h('i', { style: 'width:' + pct + '%;' + (over ? 'background:#f2a93b' : '') })),
+      h('div', { class: 'meta' }, h('span', null, hm(c.est) + '〜 ' + (over ? '予定より' + Math.round((el - c.dur) / 60000) + '分オーバー' : '残り約' + Math.max(1, Math.ceil((c.dur - el) / 60000)) + '分')), dtag),
+      n ? h('div', { class: 'next' }, '次：', h('b', null, n.r.title), n.est !== null ? '（' + hm(n.est) + 'ごろ）' : '',
+        players(n.r).length ? h('div', { class: 'small', style: 'opacity:.85;margin-top:2px' }, players(n.r).map(function (x) { return x.p + ' ' + x.v; }).join('　')) : null) : h('div', { class: 'next' }, 'これが最後です'));
+  }
+
+  function ttRow(x, tl, qv) {
+    var r = x.r, plain = isPlain(r);
+    var estDiff = x.status === 'next' && x.est !== null && x.sched !== null && Math.abs(x.est - x.sched) >= 60000;
+    var tm = h('div', { class: 'tm' },
+      h('div', { class: 't' }, x.sched !== null ? hm(x.sched) : '--:--'),
+      estDiff ? h('div', { class: 'e' }, '→' + hm(x.est)) : null,
+      r.no ? h('div', { class: 'no' }, 'No.' + r.no) : null);
+    var body = h('div', { class: 'grow' },
+      h('div', { class: 'ti' }, x.status === 'now' ? h('span', { class: 'nowtag' }, 'いま') : null, r.title),
+      plain ? null : h('div', { class: 'pps' }, players(r).map(function (y) { return ppChip(y, qv); })),
+      isAdmin() && tl.state !== 'empty' ? h('div', { class: 'row', style: 'gap:12px;margin-top:4px' },
+        x.status !== 'now' ? h('button', { class: 'linkish', onclick: function () { liveDo('start', x.i, 'No.' + (r.no || x.i + 1) + ' を始めました'); } }, '▶ ここから始める') : null,
+        h('button', { class: 'linkish', style: 'color:var(--teal)', onclick: function () { openAdminTtEdit(x.i, r); } }, '編集')) : null);
+    return h('div', { class: 'card tt ' + x.status + (plain ? ' plain' : '') }, tm, body);
+  }
+
+  function adminBar(tl) {
+    var last = tl.rows.length - 1;
+    var canPrev = tl.cur > 0;
+    var nextLabel = tl.cur < 0 ? (tl.state === 'ended' || tl.state === 'after' ? '終了済み' : '▶ 1曲目を開始') : tl.cur >= last ? '■ 終了' : '次へ ▶';
+    return h('div', { class: 'adminbar' },
+      h('span', { class: 'lbl2' }, '管理者' + (tl.manual ? '' : '（時刻表示）')),
+      h('button', { disabled: !canPrev, onclick: function () { liveDo('start', tl.cur - 1, '1つ戻しました'); } }, '◀ 戻る'),
+      h('button', { class: 'go', onclick: function () {
+        if (tl.state === 'ended') { toast('終了済みです。「…」から時刻表示に戻せます'); return; }
+        if (tl.cur < 0) liveDo('start', 0, '1曲目を開始しました');
+        else if (tl.cur >= last) liveDo('end', null, '終了にしました');
+        else liveDo('start', tl.cur + 1, '次の曲にしました');
+      } }, nextLabel),
+      h('button', { onclick: openAdminMenu }, '…'));
+  }
+
+  function liveDo(action, index, msg) {
+    api('liveControl', { auth: me, action: action, index: index }).then(function (r) {
+      applyLive(r); updateLive(); if (msg) toast(msg);
+    }).catch(function (e) {
+      var m = errMsg(e); toast(m, true);
+
+    });
+  }
+
+  function openAdminMenu() {
+    var tl = S.live.eventDate ? timeline() : null;
+    var b = function (label, sub, fn, danger) {
+      return h('button', { class: 'btn ghost block', style: 'display:block;margin-bottom:8px;text-align:left;' + (danger ? 'color:var(--red)' : ''), onclick: fn },
+        label, sub ? h('div', { class: 'small', style: 'font-weight:400;opacity:.75' }, sub) : null);
+    };
+    var sec = function (t) { return h('div', { style: 'font-size:12px;font-weight:800;color:var(--muted);margin:12px 2px 6px' }, t); };
+    var L = S.live;
+    modal('管理者メニュー', [
+      sec('当日'),
+      b('📅 開催日・開始時刻', (L.eventDate ? dayLabel(L.eventDate) + ' ' + (L.startTime || '') + '〜' + (L.endTime || '') + '・1曲' + (L.slotMinutes || 15) + '分' : 'まだ決まっていません'), openSchedule),
+      (S.timetable || []).length ? b('🖼 タイムテーブルを画像で保存', 'LINEに貼る用。時刻は予定です', function () { closeModal(); exportTimetableImage(); }) : null,
+      b(L.ttFixed ? '🎼 当日やる曲を選び直す' : '🎼 曲を確定してタイムテーブルを公開', L.ttFixed ? '確定・公開中（曲は出せません）' : 'いまは下書き（管理者にしか見えません）', openFixTimetable),
+      L.ttFixed ? b('✏ 確定を取り消す（下書きに戻す）', 'また曲を出せるようになり、タイムテーブルはみんなから見えなくなります', openUnfixTimetable) : null,
+      b('🔀 曲順の並べ替え', (S.timetable || []).length ? (S.timetable.length + '曲') : 'タイムテーブルはまだ空です', openReorder),
+      b('📋 当日の案内を編集', '流れ・場所・ルール・お願い', function () { openInfoEdit(); }),
+      b('🎛 当日モード（いま：' + (L.dayMode ? 'ON' : 'OFF') + '）', 'ONの間は曲・候補日を出せません', function () { openDayMode(); }),
+      tl && tl.state !== 'empty' ? b('▶ 進行の操作', '当日タブの下に操作バーが出ます', function () { closeModal(); ui.tab = 'live'; render(); window.scrollTo(0, 0); }) : null,
+      tl && tl.manual ? b('時刻どおりの表示に戻す', '手で進めた進行をやめます', function () { closeModal(); liveDo('auto', null, '時刻どおりの表示に戻しました'); }) : null,
+      sec('メンバー'),
+      b('👤 メンバーを追加', '名前と楽器を入れるだけ（メンバータブからも誰でも追加できます）', function () { openProfile(null); }),
+      sec('管理者'),
+      b('🔑 管理者の暗証番号を変える', null, openAdminPinChange),
+      b('管理者をやめる（この端末）', null, function () { setAdminAuth(null); closeModal(); render(); toast('管理者メニューを閉じました'); }),
+      sec('お知らせ'),
+      b('📢 お知らせを書く', null, openNoticeAdd),
+      sec('作り直し'),
+      b('成立した曲からタイムテーブルを作り直す', '今のタイムテーブルは消えます', function () {
+        modal('作り直しますか？', [h('div', null, '「曲」タブで成立している曲を、出された順に並べてタイムテーブルを作ります。今のタイムテーブル（並べ替えも含む）は消えて置き換わります。')],
+          [h('button', { class: 'btn ghost', onclick: closeModal }, 'やめる'),
+           h('button', { class: 'btn', style: 'background:var(--red)', onclick: function () {
+             api('buildTimetable', { auth: me }).then(function (r) { applyLive(r); closeModal(); render(); toast('作り直しました'); }).catch(adminFail);
+           } }, '作り直す')]);
+      }, true)
+    ], [h('button', { class: 'btn ghost', onclick: closeModal }, '閉じる')]);
+  }
+
+  /* ---------- タイムテーブルを画像にする（LINEに貼る用） ---------- */
+  function cssVar(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+  function exportTimetableImage() {
+    var tl = timeline(), L = S.live, I = L.info || {};
+    var W = 1080, pad = 56, font = '"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",Meiryo,sans-serif';
+    var cv = document.createElement('canvas'), ctx = cv.getContext('2d');
+    function wrap(text, maxW, f) {
+      ctx.font = f; var lines = [], line = '';
+      Array.from(String(text || '')).forEach(function (ch) { if (ctx.measureText(line + ch).width > maxW && line) { lines.push(line); line = ch; } else line += ch; });
+      if (line) lines.push(line); return lines.length ? lines : [''];
+    }
+    var fTitle = '800 34px ' + font, fWho = '400 25px ' + font, fTime = '800 34px ' + font;
+    var colX = pad + 150, colW = W - colX - pad;
+    var items = tl.rows.map(function (x) {
+      var who = S.parts.filter(function (p) { return x.r.parts && x.r.parts[p] && x.r.parts[p] !== '×'; })
+        .map(function (p) { return p + ' ' + x.r.parts[p]; }).join('　');
+      var t = wrap(x.r.title || '（曲名なし）', colW, fTitle), w = who ? wrap(who, colW, fWho) : [];
+      return { x: x, t: t, w: w, h: 26 + t.length * 44 + w.length * 36 + 22 };
+    });
+    var head = 230, foot = 90;
+    cv.width = W; cv.height = head + items.reduce(function (a, b) { return a + b.h; }, 0) + foot;
+    var g = ctx.createLinearGradient(0, 0, W, head); g.addColorStop(0, cssVar('--hero1')); g.addColorStop(1, cssVar('--hero2'));
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, head);
+    ctx.fillStyle = '#fff'; ctx.textBaseline = 'top';
+    ctx.font = '800 54px ' + font; ctx.fillText(S.settings.groupName || 'セッション', pad, 50);
+    ctx.font = '700 32px ' + font;
+    var sub = (L.eventDate ? dayLabel(L.eventDate) : '') + (L.startTime ? '  ' + L.startTime + '〜' + (L.endTime || '') : '') + (I.venue ? '  ＠' + I.venue : '');
+    ctx.fillText(sub, pad, 130);
+    ctx.font = '400 24px ' + font; ctx.globalAlpha = .8; ctx.fillText('タイムテーブル（' + items.length + '曲・時刻は予定）', pad, 178); ctx.globalAlpha = 1;
+    var y = head;
+    items.forEach(function (it, i) {
+      ctx.fillStyle = i % 2 ? '#f4f6fa' : '#ffffff'; ctx.fillRect(0, y, W, it.h);
+      ctx.fillStyle = cssVar('--hero2'); ctx.font = fTime; ctx.fillText(it.x.sched !== null ? hm(it.x.sched) : String(i + 1), pad, y + 26);
+      ctx.fillStyle = '#8a90a2'; ctx.font = '700 20px ' + font; ctx.fillText((i + 1) + '曲目', pad, y + 70);
+      ctx.fillStyle = '#1b2440'; ctx.font = fTitle;
+      it.t.forEach(function (ln, k) { ctx.fillText(ln, colX, y + 26 + k * 44); });
+      ctx.fillStyle = '#4a5370'; ctx.font = fWho;
+      it.w.forEach(function (ln, k) { ctx.fillText(ln, colX, y + 26 + it.t.length * 44 + 6 + k * 36); });
+      y += it.h;
+    });
+    ctx.fillStyle = '#eef1f6'; ctx.fillRect(0, y, W, foot);
+    ctx.fillStyle = '#6b7385'; ctx.font = '400 22px ' + font;
+    ctx.fillText('最新の進行はこちら：' + (S.appUrl || location.href).replace(/^https?:\/\//, '').replace(/\?.*$/, ''), pad, y + 32);
+    cv.toBlob(function (blob) {
+      var name = 'timetable' + (L.eventDate ? '_' + L.eventDate : '') + '.png';
+      var file = null;
+      try { file = new File([blob], name, { type: 'image/png' }); } catch (e) {}
+      if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file], title: 'タイムテーブル' }).catch(function () {});
+        return;
+      }
+      var url = URL.createObjectURL(blob);
+      modal('タイムテーブルの画像', [h('img', { src: url, alt: 'タイムテーブル', style: 'width:100%;border-radius:10px;border:1px solid var(--line)' }),
+        h('div', { class: 'muted small', style: 'margin-top:8px' }, 'スマホは画像を長押しで保存できます')],
+        [h('button', { class: 'btn ghost', onclick: closeModal }, '閉じる'), h('a', { class: 'btn', href: url, download: name, style: 'text-decoration:none' }, '保存')]);
+    }, 'image/png');
+  }
+
+  function openSchedule() {
+    var L = S.live, err = h('div');
+    var date = h('input', { type: 'date', value: L.eventDate || '' });
+    var start = h('input', { type: 'time', step: 300, value: L.startTime || '13:00' });
+    var end = h('input', { type: 'time', step: 300, value: L.endTime || '' });
+    var slot = h('input', { type: 'number', min: 1, max: 180, value: L.slotMinutes || 15 });
+    modal('開催日・開始時刻', [err, field('開催日', date, '空にすると、日程の投票で決まった日を使います'), field('演奏の開始時刻', start), field('終わりの時刻（なくてもOK）', end), field('1曲の分数（転換込み）', slot, 'タイムテーブルの時刻はこれで計算します。曲ごとの分数は並べ替え画面から変えられます')],
+      [h('button', { class: 'btn ghost', onclick: closeModal }, 'やめる'),
+       h('button', { class: 'btn', onclick: function () {
+         api('adminUpdateSchedule', { auth: me, eventDate: date.value, startTime: start.value, endTime: end.value, slotMinutes: slot.value })
+           .then(function (r) { S = r.state; closeModal(); render(); toast('保存しました'); }).catch(function (e) { showErr(err, e); });
+       } }, '保存')]);
+  }
+
+  /* ---------- 曲順：ドラマーごとにまとめる ---------- */
+  // ドラムの欄から「だれが叩くか」を出す。打ち込み・ドラムなし・曲でない行（撤収など）も1つのまとまりとして扱う
+  function ttHasParts(r) { return Object.keys(r.parts || {}).some(function (k) { return String(r.parts[k] || '').trim(); }); }
+  function drumKey(r) {
+    var v = String((r.parts || {}).Dr || '').trim();
+    if (!ttHasParts(r)) return 'その他';
+    if (/打ち込み/.test(v)) return '打ち込み';
+    if (!v || /^[×✕xX\-ー－なし]+$/.test(v)) return 'ドラムなし';
+    return v;
+  }
+  // その曲で、だれがどのパートを弾くか（ボーカルは数えない）
+  function ttPeople(r) {
+    var m = {};
+    Object.keys(r.parts || {}).forEach(function (p) {
+      String(r.parts[p] || '').split(/[、,，]/).forEach(function (n) {
+        n = n.trim(); if (!n || /[（(]|^[×✕\-]$/.test(n)) return;
+        (m[n] = m[n] || {}); if (p !== 'Vo') m[n][p] = true;
+      });
+    });
+    return m;
+  }
+  // 続けて出る人が、楽器を持ち替える数（少ないほど転換が楽）
+  function ttSwitches(a, b) {
+    var pa = ttPeople(a), pb = ttPeople(b), n = 0;
+    Object.keys(pa).forEach(function (x) { if (pb[x] && Object.keys(pa[x]).sort().join() !== Object.keys(pb[x]).sort().join()) n++; });
+    return n;
+  }
+  /**
+   * ドラマーごとにまとめた順番を返す。1曲目と、最後の「撤収」などはそのまま。
+   * まとまりの順番は、いまの並びで先に出てくる順。まとまりの中は、持ち替えが少なくなるように並べる
+   */
+  function groupByDrummer(T, order) {
+    var tail = [];
+    var body = order.slice();
+    while (body.length > 1 && drumKey(T[body[body.length - 1]]) === 'その他') tail.unshift(body.pop());
+    var first = body.shift();
+    var groups = {}, keys = [];
+    body.forEach(function (i) { var k = drumKey(T[i]); if (!groups[k]) { groups[k] = []; keys.push(k); } groups[k].push(i); });
+    var out = first === undefined ? [] : [first];
+    var fk = first === undefined ? null : drumKey(T[first]);
+    if (fk && groups[fk]) { keys.splice(keys.indexOf(fk), 1); keys.unshift(fk); }
+    keys.forEach(function (k) {
+      var rest = groups[k].slice();
+      while (rest.length) {
+        var prev = out.length ? T[out[out.length - 1]] : null, best = 0;
+        if (prev) rest.forEach(function (i, j) { if (ttSwitches(prev, T[i]) < ttSwitches(prev, T[rest[best]])) best = j; });
+        out.push(rest.splice(best, 1)[0]);
+      }
+    });
+    return out.concat(tail);
+  }
+  // いまの並びを、同じドラマーが続く「まとまり」に区切る → [{key, from, to}]
+  function drumRuns(T, order) {
+    var runs = [];
+    order.forEach(function (i, pos) {
+      var k = drumKey(T[i]), last = runs[runs.length - 1];
+      if (last && last.key === k) last.to = pos; else runs.push({ key: k, from: pos, to: pos });
+    });
+    return runs;
+  }
+
+  function openReorder() {
+    var T = S.timetable || [];
+    if (!T.length) { toast('タイムテーブルがまだ空です。「成立した曲から作り直す」で作れます', true); return; }
+    var order = T.map(function (_, i) { return i; });
+    var listEl = h('div');
+    var err = h('div');
+    var info = h('div', { class: 'muted small', style: 'margin:6px 0' });
+    function times() {
+      var L = S.live, slot = L.slotMinutes || 15, t = L.startTime ? jst(L.eventDate || todayJst(), L.startTime) : null;
+      return order.map(function (i) { var r = t; if (t !== null) t += ((T[i].minutes || slot) * 60000); return r; });
+    }
+    function moveRun(runs, ri, d) {
+      var a = runs[ri], b = runs[ri + d]; if (!b) return;
+      var x = d < 0 ? b : a, y = d < 0 ? a : b; // x が前、y が後ろ
+      order = order.slice(0, x.from).concat(order.slice(y.from, y.to + 1), order.slice(x.from, x.to + 1), order.slice(y.to + 1));
+      draw();
+    }
+    function draw() {
+      var ts = times(), runs = drumRuns(T, order);
+      var changes = runs.filter(function (r) { return r.key !== '打ち込み' && r.key !== 'ドラムなし' && r.key !== 'その他'; }).length;
+      var sw = 0; for (var k = 1; k < order.length; k++) sw += ttSwitches(T[order[k - 1]], T[order[k]]);
+      info.textContent = 'ドラマーの入れ替わり：' + Math.max(0, changes - 1) + '回 ・ 続けて出る人の持ち替え：' + sw + '回';
+      listEl.textContent = '';
+      runs.forEach(function (run, ri) {
+        var n = run.to - run.from + 1;
+        listEl.appendChild(h('div', { class: 'row drum-run', style: 'gap:6px;align-items:center;margin-top:10px;padding:5px 8px;border-radius:8px;background:var(--teal-bg);font-size:12.5px;font-weight:800' },
+          h('span', { class: 'grow' }, ({ 'その他': '', '打ち込み': '🎛 ', 'ドラムなし': '🎸 ' }[run.key] != null ? { 'その他': '', '打ち込み': '🎛 ', 'ドラムなし': '🎸 ' }[run.key] : '🥁 ') + run.key + '（' + n + '曲）'),
+          h('button', { class: 'btn ghost small', disabled: ri === 0, onclick: function () { moveRun(runs, ri, -1); }, 'aria-label': 'まとめて上へ' }, '⇡ まとめて上へ'),
+          h('button', { class: 'btn ghost small', disabled: ri === runs.length - 1, onclick: function () { moveRun(runs, ri, 1); }, 'aria-label': 'まとめて下へ' }, '⇣ 下へ')));
+        for (var pos = run.from; pos <= run.to; pos++) (function (pos) {
+          var oi = order[pos], r = T[oi];
+          var mv = function (d) { return function () { var j = pos + d; if (j < 0 || j >= order.length) return; var x = order[pos]; order[pos] = order[j]; order[j] = x; draw(); }; };
+          var swp = pos > 0 ? ttSwitches(T[order[pos - 1]], r) : 0;
+          listEl.appendChild(h('div', { class: 'row tt-row', style: 'gap:8px;padding:8px 0;border-bottom:1px solid var(--line);align-items:center' },
+            h('div', { style: 'width:44px;flex:none;text-align:right;font-weight:800;font-variant-numeric:tabular-nums;font-size:13px' }, ts[pos] !== null ? hm(ts[pos]) : (pos + 1) + '.'),
+            h('div', { class: 'grow tt-title', style: 'min-width:0;font-size:14px;word-break:break-word' }, r.title || '（曲名なし）',
+              r.minutes ? h('span', { class: 'muted small' }, ' ' + r.minutes + '分') : null,
+              swp ? h('div', { class: 'small', style: 'color:var(--amber)' }, '前の曲から持ち替えあり') : null),
+            h('button', { class: 'btn ghost small', disabled: pos === 0, onclick: mv(-1), 'aria-label': '上へ' }, '↑'),
+            h('button', { class: 'btn ghost small', disabled: pos === order.length - 1, onclick: mv(1), 'aria-label': '下へ' }, '↓'),
+            h('button', { class: 'btn ghost small', style: 'color:var(--red)', 'aria-label': '外す', onclick: function () {
+              if (order.some(function (v, k) { return v !== k; })) { toast('先に並べ替えを保存してから外してください', true); return; }
+              ttRemove(oi, r.title, function () { if ((S.timetable || []).length) openReorder(); });
+            } }, '✕')));
+        })(pos);
+      });
+    }
+    draw();
+    modal('曲順の並べ替え', [err,
+      h('div', { class: 'muted small', style: 'margin-bottom:6px' }, '↑↓で1曲ずつ、「まとめて上へ／下へ」でドラマーのまとまりごと動かせます。「保存」するまでみんなの画面は変わりません'),
+      h('button', { class: 'btn block', id: 'group-drums', onclick: function () { order = groupByDrummer(T, order); draw(); toast('ドラマーごとにまとめました（1曲目はそのまま）。まとまりの順番は「まとめて上へ／下へ」で動かせます'); } }, '🥁 ドラマーごとにまとめる（おまかせ）'),
+      info, listEl],
+      [h('button', { class: 'btn ghost', onclick: closeModal }, 'やめる'),
+       h('button', { class: 'btn', onclick: function () {
+         api('adminReorderTimetable', { auth: me, order: order }).then(function (r) { applyLive(r); closeModal(); render(); toast('曲順を保存しました'); })
+           .catch(function (e) { showErr(err, e); });
+       } }, '保存')]);
+  }
+
+  function openCreateMember() {
+    var err = h('div');
+    var name = h('input', { type: 'text', maxlength: 40, placeholder: 'LINEで呼ばれている名前（20文字まで）' });
+    var inst = [];
+    var box = h('div', { class: 'toggles' });
+    function draw() {
+      box.textContent = ''; add(box, S.instruments.map(function (x) {
+        return h('button', { class: inst.indexOf(x) >= 0 ? 'on' : '', onclick: function () { var k = inst.indexOf(x); if (k >= 0) inst.splice(k, 1); else inst.push(x); draw(); } }, x);
+      }));
+    }
+    draw();
+    modal('メンバーを追加', [err, field('名前', name), field('楽器（あとで本人が変えられます）', box)],
+      [h('button', { class: 'btn ghost', onclick: closeModal }, 'やめる'),
+       h('button', { class: 'btn', onclick: function () {
+         api('adminCreateMember', { auth: me, name: name.value, instruments: inst }).then(function (r) {
+           S = r.state; render(); showPin(r);
+         }).catch(function (e) { showErr(err, e); });
+       } }, '追加')]);
+  }
+
+  function showPin(r) {
+    openCopy('暗証番号を作りました', '本人にだけ送ってください（グループには貼らないでください）',
+      r.name + ' さんの暗証番号は「' + r.newPin + '」です。\n' + (S.appUrl ? S.appUrl + ' を開いて、' : '') + '右上の「ログイン」から自分の名前を選んで入ってください。番号はログイン後に自分で変えられます。');
+  }
+
+  function openPinList() {
+    var list = S.members.slice().sort(function (a, b) { return (a.claimed - b.claimed) || (a.name < b.name ? -1 : 1); });
+    modal('暗証番号を配る・再発行', [h('div', { class: 'muted small', style: 'margin-bottom:8px' }, 'まだログインしていない人は上に出ます。押すと新しい番号ができます（前の番号は使えなくなります）'),
+      h('div', null, list.map(function (m) {
+        return h('div', { class: 'row', style: 'gap:8px;padding:8px 0;border-bottom:1px solid var(--line);align-items:center' },
+          avatar(m), h('div', { class: 'grow' }, m.name, m.admin ? h('span', { class: 'muted small' }, '（管理者）') : null,
+            h('div', { class: 'muted small' }, m.claimed ? 'ログイン済み' : 'まだログインしていません')),
+          m.admin ? null : h('button', { class: 'btn ' + (m.claimed ? 'ghost ' : '') + 'small', onclick: function () { openIssuePin(m); } }, m.claimed ? '再発行' : '配る'));
+      }))], [h('button', { class: 'btn ghost', onclick: closeModal }, '閉じる')]);
+  }
+
+  function openAdminSongEdit(s, asAdmin) {
+    if (asAdmin === undefined) asAdmin = !myself();
+    var canDelete = !!me || !!isAdmin(); // ログインしていれば誰でも消せる
+    var err = h('div');
+    var title = h('input', { type: 'text', maxlength: 60, value: s.title });
+    var artist = h('input', { type: 'text', maxlength: 40, value: s.artist });
+    var note = h('input', { type: 'text', maxlength: 100, value: s.note || '' });
+    var sel = s.parts.slice();
+    var box = h('div', { class: 'toggles' });
+    function draw() {
+      box.textContent = '';
+      S.parts.forEach(function (p) {
+        var on = sel.indexOf(p) >= 0, c = INST[S.partInstrument[p]];
+        box.appendChild(h('button', { type: 'button', class: on ? 'on' : '', style: on ? 'background:' + c.c + ';border-color:' + c.c : '', onclick: function () {
+          sel = on ? sel.filter(function (x) { return x !== p; }) : sel.concat([p]); draw();
+        } }, p));
+      });
+    }
+    draw();
+    modal(asAdmin ? '曲を編集（管理者）' : '曲を編集', [err, field('曲名', title), field('アーティスト', artist), field('メモ', note),
+      field('使うパート', box, '外したパートに入っていた人は、その曲から外れます。直したことは「最終編集」として名前が残ります'),
+      !canDelete ? null : h('button', { class: 'linkish', style: 'color:var(--red)', onclick: function () {
+        if (!isAdmin()) { closeModal(); removeSong(s); return; }
+        modal('この曲を消しますか？', [h('div', null, '「' + s.title + '」と、この曲に入っている人の参加をすべて消します。')],
+          [h('button', { class: 'btn ghost', onclick: closeModal }, 'やめる'),
+           h('button', { class: 'btn', style: 'background:var(--red)', onclick: function () {
+             api(isAdmin() ? 'adminDeleteSong' : 'deleteSong', { auth: me, songId: s.id }).then(function (r) { S = r.state; closeModal(); render(); toast('消しました'); }).catch(fail);
+           } }, '消す')]);
+      } }, 'この曲を消す')],
+      [h('button', { class: 'btn ghost', onclick: closeModal }, 'やめる'),
+       h('button', { class: 'btn', onclick: function () {
+         var payload = { songId: s.id, title: title.value, artist: artist.value, note: note.value, parts: sel };
+         if (me && member(me.id)) payload.name = nameOf(me.id);
+         api(asAdmin ? 'adminUpdateSong' : 'editSong', payload)
+           .then(function (r) { S = r.state; closeModal(); render(); toast('保存しました'); })
+           .catch(function (e) { showErr(err, e);  });
+       } }, '保存')]);
+  }
+
+  function openAdminTtEdit(index, r) {
+    var err = h('div');
+    var title = h('input', { type: 'text', maxlength: 80, value: r.title });
+    var inputs = {};
+    var grid = h('div', { style: 'display:grid;grid-template-columns:52px 1fr;gap:6px 8px;align-items:center' });
+    S.parts.forEach(function (p) {
+      inputs[p] = h('input', { type: 'text', maxlength: 40, value: r.parts[p] || '', placeholder: '空欄＝なし', style: 'width:100%;border:1px solid #cfd4de;border-radius:8px;padding:8px 10px' });
+      grid.appendChild(h('b', { style: 'font-size:13px;color:' + INST[S.partInstrument[p]].c }, p));
+      grid.appendChild(inputs[p]);
+    });
+    var minutes = h('input', { type: 'tel', inputmode: 'numeric', maxlength: 3, value: r.minutes ? String(r.minutes) : '', placeholder: '空欄＝' + (S.live.slotMinutes || 15) + '分' });
+    modal('タイムテーブルを編集（管理者）', [err, field('曲名（曲名 / アーティスト）', title),
+      field('演奏者', grid, '使わないパートは空欄か「×」。打ち込みは「（打ち込み）」'), field('この曲の分数', minutes)],
+      [h('button', { class: 'btn ghost', onclick: closeModal }, 'やめる'),
+       h('button', { class: 'btn', onclick: function () {
+         var parts = {};
+         S.parts.forEach(function (p) { parts[p] = inputs[p].value; });
+         api('adminUpdateTimetable', { auth: me, index: index, title: title.value, parts: parts, minutes: minutes.value.trim() })
+           .then(function (res) { applyLive(res); closeModal(); updateLive(); toast('保存しました'); })
+           .catch(function (e) { showErr(err, e);  });
+       } }, '保存')]);
+  }
+
+  function adminFail(e) {
+    var m = errMsg(e); toast(m, true);
+
+  }
+
+  /* ---------- LINE用まとめ ---------- */
+  function openShare() {
+    var lines = ['【' + S.settings.groupName + '】いまの状況'];
+    var rows = sortedSongs();
+    var ok = rows.filter(function (r) { return r.i.ok; });
+    var near = rows.filter(function (r) { return !r.i.ok && r.i.missing.length <= 2; });
+    lines.push('', '🎵 成立 ' + ok.length + '曲 ／ 全' + rows.length + '曲');
+    ok.forEach(function (r) { lines.push('・' + r.s.title + (r.s.artist ? '（' + r.s.artist + '）' : '')); });
+    if (near.length) {
+      lines.push('', '🔥 あと少し！');
+      near.forEach(function (r) { lines.push('・' + r.s.title + ' → あと ' + r.i.missing.join('・')); });
+    }
+    if (S.dates.length) {
+      var ranked = rankedDates();
+      var dec = decision(ranked);
+      lines.push('');
+      if (dec) lines.push('📅 日程決定：' + dateText(dec.r.d));
+      else {
+        var dl = deadlineText();
+        lines.push('📅 日程の投票' + (dl ? '（締め切り ' + dl + '）' : ''));
+        ranked.filter(function (r) { return r.score > 0; }).slice(0, 3).forEach(function (r, i) {
+          lines.push((i + 1) + '位 ' + dateText(r.d) + '　○' + r.o + ' △' + r.t + ' ×' + r.x);
+        });
+      }
+    }
+    if (S.appUrl) lines.push('', '▼ここから書き込めます', S.appUrl);
+    openCopy('LINE用にまとめる', 'この文をコピーして、LINEに貼ってください', lines.join('\n'));
+  }
+
+  function openCopy(title, label, text) {
+    var ta = h('textarea', { style: 'min-height:' + (text.length > 200 ? 220 : 110) + 'px', readonly: true }, text);
+    modal(title, [field(label, ta)],
+      [h('button', { class: 'btn ghost', onclick: closeModal }, '閉じる'),
+       h('button', { class: 'btn', onclick: function () {
+         ta.focus(); ta.select();
+         var done = false;
+         try { done = document.execCommand('copy'); } catch (e) {}
+         if (navigator.clipboard && !done) navigator.clipboard.writeText(ta.value).then(function () { toast('コピーしました'); }, function () { toast('選択した文を長押ししてコピーしてください'); });
+         else toast(done ? 'コピーしました' : '選択した文を長押ししてコピーしてください');
+       } }, 'コピー')]);
+  }
+
+  /* ---------- 演者モード・名前・管理者 ---------- */
+  function needLogin(fn) { fn(); }   // ログインはない（演者メニューが出ていれば誰でも操作できる）
+
+  /** 「あなたは演者ですか？」 */
+  function openPerfAsk() {
+    modal('あなたは演者ですか？', [h('div', { style: 'font-size:14.5px;line-height:1.7' },
+      '演者の方は「はい」を押すと、曲を出したりパートに入ったりできるメニューと、演者向けの案内（集合時刻・お願いなど）が表示されます。',
+      h('br'), h('span', { class: 'muted small' }, 'この端末では次から自動で演者メニューになります（右上からいつでも戻せます）'))],
+      [h('button', { class: 'btn ghost', onclick: closeModal }, 'いいえ（見るだけ）'),
+       h('button', { class: 'btn', onclick: function () { setPerf(true); closeModal(); render(); toast('演者メニューを表示しました'); } }, 'はい、演者です')]);
+  }
+
+  /** 右上のメニュー（演者モードのとき） */
+  function openPerfMenu() {
+    var my = myself();
+    modal(null, [
+      h('div', { style: 'font-weight:800;font-size:16px;margin-bottom:4px' }, '演者メニューを表示中'),
+      h('div', { class: 'muted small', style: 'margin-bottom:12px' }, 'いつもの名前：' + (my ? my.name : 'まだ選んでいません') + '（曲を出す・パートに入るときに最初から選ばれます）'),
+      h('button', { class: 'btn ghost block', style: 'margin-bottom:8px', onclick: function () {
+        pickName('いつもの名前', '決める', function (name, done) {
+          var m = S.members.find(function (x) { return x.name === name; });
+          if (m) { rememberName(name); closeModal(); render(); toast('いつもの名前を ' + name + ' にしました'); return; }
+          api('addMember', { name: name }).then(function (r) { S = r.state; rememberName(name); closeModal(); render(); toast(name + ' さんを名簿に加えました'); }).catch(function (e) { done(errMsg(e)); });
+        });
+      } }, my ? 'いつもの名前を変える' : 'いつもの名前を決める'),
+      isAdmin() ? h('button', { class: 'btn block', style: 'margin-bottom:8px', onclick: openAdminMenu }, '⚙ 管理者メニュー') : null],
+      [h('button', { class: 'btn ghost', onclick: function () { setPerf(false); setAdminAuth(null); saveMe(null); closeModal(); ui.tab = 'home'; render(); toast('観覧者の表示に戻しました'); } }, '観覧者の表示に戻す'),
+       h('button', { class: 'btn', onclick: closeModal }, '閉じる')]);
+  }
+
+  /** 名前を選ぶ欄：リストから選ぶ。なければ「リストにない」で自由に書ける */
+  function nameInput() {
+    var NEW = '__new__';
+    var sel = h('select', null, h('option', { value: '' }, '名前を選ぶ'),
+      S.members.slice().sort(function (a, b) { return a.name < b.name ? -1 : 1; }).map(function (m) { return h('option', { value: m.name }, m.name); }),
+      h('option', { value: NEW }, '＋ リストにない（名前を書く）'));
+    var txt = h('input', { type: 'text', maxlength: 40, placeholder: '名前（20文字まで・LINEで呼ばれている名前）', style: 'margin-top:8px;display:none' });
+    var my = myself();
+    if (my) sel.value = my.name;
+    sel.addEventListener('change', function () { txt.style.display = sel.value === NEW ? '' : 'none'; if (sel.value === NEW) txt.focus(); });
+    return {
+      el: h('div', null, sel, txt),
+      focusEl: sel,
+      value: function () { return sel.value === NEW ? txt.value.trim() : sel.value; }
+    };
+  }
+  function pickName(title, okLabel, cb) {
+    var err = h('div'), who = nameInput();
+    modal(title, [err, field('名前', who.el, 'リストにない人は「＋ リストにない」を選んで書いてください（名簿に加わります）')],
+      [h('button', { class: 'btn ghost', onclick: closeModal }, 'やめる'),
+       h('button', { class: 'btn', onclick: function () {
+         var name = who.value();
+         if (!name) { showErr(err, '名前を選ぶか書いてください'); return; }
+         cb(name, function (msg) { showErr(err, msg); });
+       } }, okLabel)]);
+  }
+  function rememberName(name) {
+    var m = S.members.find(function (x) { return x.name === name; });
+    if (m) saveMe({ id: m.id });
+  }
+
+  /** 画面の隅の「管理者」：管理者の暗証番号で入る */
+  function openAdminLogin() {
+    if (isAdmin()) { openAdminMenu(); return; }
+    var err = h('div');
+    var pin = h('input', { type: 'tel', inputmode: 'numeric', maxlength: 8, placeholder: '暗証番号', autocomplete: 'off' });
+    modal('管理者', [err, field('管理者の暗証番号', pin, '主催の方だけが使えます')],
+      [h('button', { class: 'btn ghost', onclick: closeModal }, 'やめる'),
+       h('button', { class: 'btn', onclick: function () {
+         api('adminLogin', { pin: pin.value.trim() }).then(function (r) {
+           setAdminAuth(r.auth); setPerf(true); closeModal();
+           return refresh().then(function () { toast('管理者メニューを使えるようにしました'); openAdminMenu(); });
+         }).catch(function (e) { showErr(err, e); });
+       } }, '入る')]);
+    setTimeout(function () { pin.focus(); }, 50);
+  }
+  function openAdminPinChange() {
+    var err = h('div');
+    var pin = h('input', { type: 'tel', inputmode: 'numeric', maxlength: 8, placeholder: '数字4〜8桁', autocomplete: 'off' });
+    modal('管理者の暗証番号を変える', [err, field('新しい番号', pin)],
+      [h('button', { class: 'btn ghost', onclick: closeModal }, 'やめる'),
+       h('button', { class: 'btn', onclick: function () {
+         api('adminChangePin', { newPin: pin.value.trim() }).then(function (r) { setAdminAuth(r.auth); closeModal(); toast('番号を変えました'); }).catch(function (e) { showErr(err, e); });
+       } }, '変える')]);
+  }
+
+  /** メンバーの追加・編集（誰でも） */
+  function openProfile(m) {
+    var isNew = !m;
+    var err = h('div');
+    var name = h('input', { type: 'text', maxlength: 40, placeholder: 'LINEで呼ばれている名前（20文字まで）', value: m ? m.name : '' });
+    var inst = m ? m.instruments.slice() : [];
+    var instBox = h('div', { class: 'toggles' });
+    function drawInst() {
+      instBox.textContent = '';
+      S.instruments.forEach(function (i) {
+        var on = inst.indexOf(i) >= 0; var c = INST[i];
+        instBox.appendChild(h('button', { type: 'button', class: on ? 'on' : '', style: on ? 'background:' + c.c + ';border-color:' + c.c : '', onclick: function () {
+          inst = on ? inst.filter(function (x) { return x !== i; }) : inst.concat([i]); drawInst();
+        } }, i));
+      });
+    }
+    drawInst();
+    var tags = h('input', { type: 'text', placeholder: '例：ヨルシカ, ELLEGARDEN, 残響散歌', value: m ? m.tags.join(', ') : '' });
+    var bio = h('textarea', { maxlength: 300, placeholder: '例：高校で軽音やってました。ベース歴10年、ブランクあり。邦ロック中心。' }, m ? m.bio : '');
+    modal(isNew ? 'メンバーを追加' : m.name + ' さんを編集', [err,
+      field('名前', name),
+      field('やりたい楽器（いくつでもOK）', instBox),
+      field('タグ：好きなアーティスト・やりたい曲', tags, '「,」で区切る'),
+      field('ひとこと自己紹介', bio)],
+      [h('button', { class: 'btn ghost', onclick: closeModal }, 'やめる'),
+       h('button', { class: 'btn', onclick: function () {
+         var payload = { name: name.value, instruments: inst, tags: tags.value, bio: bio.value };
+         var p = isNew
+           ? api('addMember', { name: name.value, instruments: inst }).then(function (r) { payload.memberId = r.memberId; return api('updateProfile', payload); })
+           : api('updateProfile', Object.assign(payload, { memberId: m.id }));
+         p.then(function (r) { S = r.state; closeModal(); render(); toast(isNew ? '追加しました' : '保存しました'); })
+          .catch(function (e) { showErr(err, e); });
+       } }, isNew ? '追加' : '保存')]);
+  }
+
+  /* ---------- モーダル ---------- */
+  function field(label, input, hint) {
+    return h('div', { class: 'field' }, h('div', { class: 'lbl' }, label), input, hint ? h('div', { class: 'hint' }, hint) : null);
+  }
+  function modal(title, body, actions) {
+    var ov = h('div', { class: 'overlay', onclick: function (e) { if (e.target === ov) closeModal(); } },
+      h('div', { class: 'sheet', role: 'dialog' }, title ? h('h3', null, title) : null, body, h('div', { class: 'actions' }, actions)));
+    mount('modal-slot', ov);
+  }
+  function closeModal() { mount('modal-slot', null); }
+  function showErr(box, e) { box.textContent = ''; box.appendChild(h('div', { class: 'err' }, typeof e === 'string' ? e : errMsg(e))); box.scrollIntoView({ block: 'nearest' }); }
+  function fail(e) {
+    var m = errMsg(e);
+    toast(m, true);
+    refresh();
+  }
+
+  /* ---------- 起動 ---------- */
+  var SNAP = 'sessionPortal.snap.v1' + NS;   // 最後に読めた観覧者向けの内容（つながらないときに出す）
+  var offline = false, retryTimer = null;
+  function refresh(first) {
+    return api('getState', viewer()).then(function (st) {
+      S = st;
+      offline = false;
+      syncClock(st.now);
+      try { localStorage.setItem(SNAP, JSON.stringify(st)); } catch (e) {}
+      if (me && !member(me.id)) saveMe(null);
+      if (adminAuth && st.viewer && !st.viewer.admin) { setAdminAuth(null); toast('管理者の番号が変わったので、管理者メニューを閉じました', true); }
+      if (first === true) ui.tab = liveOpen() && st.live.eventDate && timeline().state === 'live' ? 'live' : 'home';
+      render();
+    }).catch(function (e) {
+      // 混み合ってつながらないときは、前に読めた内容を出して、少しあとに自動で読み直す
+      var snap = null;
+      try { snap = JSON.parse(localStorage.getItem(SNAP) || 'null'); } catch (x) {}
+      clearTimeout(retryTimer);
+      retryTimer = setTimeout(function () { refresh(first); }, 20000 + Math.random() * 20000);
+      if (!S && snap) { S = snap; if (first === true) ui.tab = 'home'; }
+      if (S) { offline = true; render(); return; }
+      mount('view', h('div', { class: 'card' }, h('div', { class: 'err' }, '読み込めませんでした：' + errMsg(e)),
+        h('div', { class: 'muted small', style: 'margin-bottom:10px' }, '混み合っている可能性があります。少しすると自動で読み直します'),
+        h('button', { class: 'btn', onclick: refresh }, 'もう一度')));
+    });
+  }
+  var booted = false;
+  function boot() { if (booted) return; booted = true; refresh(true); }
+  if (API_URL) {
+    boot();
+  } else try {
+    google.script.url.getLocation(function (loc) {
+      boot();
+    });
+  } catch (e) { /* 取れなければ普通に起動 */ }
+  setTimeout(boot, 1500);
+
+  // 当日タブを開いている間は、15秒ごとに表示を進める（時刻から画面で計算するので通信しない）。
+  // 管理者が手で進めた分を拾うための読み直しは、管理者15秒・演者30秒・観覧者60秒ごと（人が多いので少しずつずらす）
+  var lastLive = Date.now();
+  setInterval(function () {
+    if (!S || ui.tab !== 'live' || document.hidden) return;
+    var every = isAdmin() ? 15000 : me ? 30000 : 60000 + Math.random() * 15000;
+    if (Date.now() - lastLive >= every && !document.querySelector('.overlay')) {
+      lastLive = Date.now();
+      api('getLive', viewer(), true).then(function (r) { applyLive(r); offline = false; updateLive(); }).catch(function () { updateLive(); });
+    } else updateLive();
+  }, 15000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && S && !document.querySelector('.overlay')) refresh(); });
+})();
+</script>
+</body>
+</html>
