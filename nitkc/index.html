@@ -284,7 +284,7 @@
   function api(fn, arg, quiet) {
     if (arg && typeof arg === 'object') {
       arg = Object.assign({}, arg);
-      if (ADMIN_FNS.test(fn)) arg.auth = adminAuth; else if (fn !== 'getState' && fn !== 'getLive') delete arg.auth;
+      if (ADMIN_FNS.test(fn) || (adminAuth && /^(toggleEntry|editSong|deleteSong)$/.test(fn))) arg.auth = adminAuth; else if (fn !== 'getState' && fn !== 'getLive') delete arg.auth;
     }
     var d = quiet ? 0 : 1;
     busy(d);
@@ -522,7 +522,9 @@
       h('div', { class: 'stat' }, h('b', null, rows.length), h('span', null, '全部の曲')),
       h('div', { class: 'stat' }, h('b', { style: 'color:var(--teal)' }, me ? mineN : '-'), h('span', null, '自分が参加'))));
     var noAdd = S.live.dayMode || S.live.ttFixed;
-    if (S.live.ttFixed) out.push(h('div', { class: 'day-banner' }, 'タイムテーブルが確定したので、曲は出せません（参加・編集はできます）'));
+    if (S.live.ttFixed) out.push(h('div', { class: 'day-banner' }, isAdmin()
+      ? 'タイムテーブルが確定しています。みんなは曲・パート・参加者を変えられません（管理者は変えられます）'
+      : 'タイムテーブルが確定したので、曲・パート・参加者は変えられません。変えたいときは主催に連絡してください'));
     else if (S.live.dayMode) out.push(h('div', { class: 'day-banner' }, '当日モード中のため、曲は出せません（編集・参加はできます）'));
     out.push(h('div', { class: 'row', style: 'margin-bottom:10px' },
       noAdd ? null : h('button', { class: 'btn grow', onclick: function () { needLogin(openAddSong); } }, '＋ 曲を出す'),
@@ -562,8 +564,11 @@
     return out;
   }
 
+  // タイムテーブル確定中は、曲・パート・参加者を変えられない（管理者だけ変えられる）
+  function songsLocked() { return !!(S.live && S.live.ttFixed) && !isAdmin(); }
   function songCard(s, info) {
     var my = myself();
+    var canChange = !ui.audience && !songsLocked();
     var badge = info.ok ? h('span', { class: 'badge ok' }, '★成立') :
       h('span', { class: 'badge wait' }, info.missing.length <= 2 ? 'あと ' + info.missing.join('・') : 'あと' + info.missing.length + 'パート');
     var parts = s.parts.map(function (p) {
@@ -574,13 +579,13 @@
         // 1人1行。長い名前は2行まで出して「…」（押すと全部の名前が出る）
         cell.appendChild(h('div', { class: 'who' }, who.map(function (id) {
           var full = nameOf(id), mine = !!me && id === me.id;
-          return ui.audience ? h('div', { class: 'nm' + (mine ? ' me' : ''), title: full }, full)
+          return !canChange ? h('div', { class: 'nm' + (mine ? ' me' : ''), title: full }, full)
             : h('div', { class: 'nm tap' + (mine ? ' me' : ''), title: full + '（押すと外せます）', onclick: function () { leavePart(s, p, id); } }, full);
         })));
       } else {
         cell.appendChild(h('div', { class: 'hole' + (backing ? ' b' : '') }, backing ? (p === 'Dr' ? '打ち込みOK' : 'なくてもOK') : '空き'));
       }
-      if (!ui.audience) {
+      if (canChange) {
         var inIt = !!me && who.indexOf(me.id) >= 0;
         // 人が入っているパートには「入る」を出さない（入れ替えは名前を押して外してから）
         if (inIt) cell.appendChild(h('button', { class: 'in', onclick: function () { leavePart(s, p, me.id); } }, '✓ 参加中'));
@@ -597,10 +602,10 @@
       h('div', { class: 'foot' },
         h('span', null, '出した人：' + nameOf(s.proposerId)),
         s.note ? h('span', { class: 'tag' }, s.note) : null,
-        !ui.audience ? h('button', { class: 'linkish', onclick: function () { removeSong(s); } }, 'この曲を消す') : null,
+        canChange ? h('button', { class: 'linkish', onclick: function () { removeSong(s); } }, 'この曲を消す') : null,
         s.updatedBy ? h('span', null, '最終編集：' + nameOf(s.updatedBy)) : null,
         // 編集（曲名・パートの追加と削除）は、演者ならだれでもできる（スプレッドシートと同じ考え方）
-        !ui.audience ? h('button', { class: 'linkish edit-song', style: 'color:var(--teal)', onclick: function () { openAdminSongEdit(s, false); } }, '編集（パート・曲名）') : null),
+        canChange ? h('button', { class: 'linkish edit-song', style: 'color:var(--teal)', onclick: function () { openAdminSongEdit(s, false); } }, '編集（パート・曲名）') : null),
       isAdmin() ? songTtBar(s, info) : null);
   }
 
