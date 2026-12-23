@@ -54,6 +54,7 @@
   .chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #eef1f6; color: #3c4560; white-space: nowrap; }
   .tag { display: inline-flex; padding: 1px 8px; border-radius: 6px; font-size: 12px; background: #f1f2f6; color: #4a5370; }
 
+  .name-filter { flex: 1; min-width: 0; padding: 9px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: 14px; }
   .seg { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 10px; scrollbar-width: none; }
   .seg::-webkit-scrollbar { display: none; }
   .seg button { flex: none; border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 13px; font-size: 13px; font-weight: 700; color: var(--muted); }
@@ -271,7 +272,7 @@
 
   var S = null;
   var me = loadMe();
-  var ui = { tab: 'home', memberFilter: '', songFilter: 'all', open: {} };
+  var ui = { tab: 'home', memberFilter: '', songFilter: 'all', songName: '', open: {} };
 
   // 団体ごとに分ける前の保存も読む（別の団体のものなら、読み込み後に自動で外れる）
   function loadMe() { try { return JSON.parse(localStorage.getItem(STORE) || (NS && localStorage.getItem('sessionPortal.me.v1')) || 'null'); } catch (e) { return window.__me || null; } }
@@ -518,11 +519,10 @@
     var out = [];
     var rows = sortedSongs();
     var okN = rows.filter(function (r) { return r.i.ok; }).length;
-    var mineN = rows.filter(function (r) { return r.i.mine.length; }).length;
     out.push(h('div', { class: 'stats' },
       h('div', { class: 'stat' }, h('b', { style: 'color:var(--green)' }, okN), h('span', null, '成立')),
-      h('div', { class: 'stat' }, h('b', null, rows.length), h('span', null, '全部の曲')),
-      h('div', { class: 'stat' }, h('b', { style: 'color:var(--teal)' }, me ? mineN : '-'), h('span', null, '自分が参加'))));
+      h('div', { class: 'stat' }, h('b', { style: 'color:var(--amber)' }, rows.length - okN), h('span', null, '募集中')),
+      h('div', { class: 'stat' }, h('b', null, rows.length), h('span', null, '全部の曲'))));
     var noAdd = S.live.dayMode || S.live.ttFixed;
     if (S.live.ttFixed) out.push(h('div', { class: 'day-banner' }, isAdmin()
       ? 'タイムテーブルが確定しています。みんなは曲・パート・参加者を変えられません（管理者は変えられます）'
@@ -547,18 +547,32 @@
           ? '確定中は、だれも曲を出せません。各曲の「当日に入れる／外す」でも直せます'
           : '確定するまで、タイムテーブルは管理者にしか見えません。各曲の「＋ 当日に入れる」で少しずつ入れることもできます')));
     }
-    var filters = [['all', 'すべて'], ['open', '自分のパートが空き'], ['mine', '参加中'], ['ok', '成立'], ['wait', '募集中']];
-    out.push(h('div', { class: 'seg' }, filters.map(function (x) {
-      return h('button', { class: ui.songFilter === x[0] ? 'on' : '', onclick: function () {
-        if ((x[0] === 'open' || x[0] === 'mine') && !myself()) { pickName('いつもの名前を選ぶ', '決める', function (name, done) { if (!S.members.some(function (m) { return m.name === name; })) { done('名簿にある名前を選んでください'); return; } rememberName(name); closeModal(); ui.songFilter = x[0]; render(); }); return; }
-        ui.songFilter = x[0]; render();
-      } }, x[1]);
-    })));
-
-    var f = ui.songFilter;
-    var shown = rows.filter(function (r) {
-      return f === 'all' || (f === 'ok' && r.i.ok) || (f === 'wait' && !r.i.ok) || (f === 'mine' && r.i.mine.length) || (f === 'open' && r.i.openForMe);
+    // 絞り込み：成立・募集中 と、名前（その人が入っている曲）
+    if (['all', 'ok', 'wait'].indexOf(ui.songFilter) < 0) ui.songFilter = 'all';
+    var count = {}; // 名前ごとの参加曲数（入っている人だけ）
+    S.songs.forEach(function (x) {
+      var seen = {};
+      Object.keys(x.entries).forEach(function (p) { x.entries[p].forEach(function (id) { if (!seen[id]) { seen[id] = 1; count[id] = (count[id] || 0) + 1; } }); });
     });
+    if (ui.songName && !count[ui.songName]) ui.songName = '';
+    var names = Object.keys(count).filter(function (id) { return member(id); })
+      .sort(function (a, b) { return nameOf(a).localeCompare(nameOf(b), 'ja'); });
+    var nameSel = h('select', { class: 'name-filter', 'aria-label': '名前で絞り込む', onchange: function (e) { ui.songName = e.target.value; render(); } },
+      h('option', { value: '' }, '👤 名前で絞り込む（全員）'),
+      names.map(function (id) { return h('option', { value: id, selected: ui.songName === id }, nameOf(id) + '（' + count[id] + '曲）'); }));
+    out.push(h('div', { class: 'row', style: 'gap:8px;align-items:center;margin-bottom:2px' },
+      h('div', { class: 'seg grow', style: 'padding-bottom:6px' }, [['all', 'すべて'], ['ok', '成立'], ['wait', '募集中']].map(function (x) {
+        return h('button', { class: ui.songFilter === x[0] ? 'on' : '', onclick: function () { ui.songFilter = x[0]; render(); } }, x[1]);
+      }))));
+    out.push(h('div', { class: 'row', style: 'gap:8px;align-items:center;margin-bottom:10px' }, nameSel,
+      ui.songName ? h('button', { class: 'btn ghost small', onclick: function () { ui.songName = ''; render(); } }, '解除') : null));
+
+    var f = ui.songFilter, who = ui.songName;
+    var inSong = function (x, id) { return Object.keys(x.entries).some(function (p) { return x.entries[p].indexOf(id) >= 0; }); };
+    var shown = rows.filter(function (r) {
+      return (f === 'all' || (f === 'ok' && r.i.ok) || (f === 'wait' && !r.i.ok)) && (!who || inSong(r.s, who));
+    });
+    if (who) out.push(h('div', { class: 'muted small', style: 'margin:-4px 2px 8px' }, nameOf(who) + ' さんが入っている曲：' + shown.length + '曲'));
     if (!shown.length) out.push(h('div', { class: 'empty-state' }, h('div', { class: 'em' }, '🎸'),
       S.songs.length ? '当てはまる曲はありません' : 'まだ曲がありません。やりたい曲を1曲出してみよう'));
     shown.forEach(function (r) { out.push(songCard(r.s, r.i)); });
@@ -580,7 +594,7 @@
       if (who.length) {
         // 1人1行。長い名前は2行まで出して「…」（押すと全部の名前が出る）
         cell.appendChild(h('div', { class: 'who' }, who.map(function (id) {
-          var full = nameOf(id), mine = !!me && id === me.id;
+          var full = nameOf(id), mine = (!!me && id === me.id) || (!!ui.songName && id === ui.songName);
           return !canChange ? h('div', { class: 'nm' + (mine ? ' me' : ''), title: full }, full)
             : h('div', { class: 'nm tap' + (mine ? ' me' : ''), title: full + '（押すと外せます）', onclick: function () { leavePart(s, p, id); } }, full);
         })));
@@ -1094,9 +1108,8 @@
     var ok = mine.filter(function (x) { return songInfo(x).ok; }).length;
     var un = unansweredCount();
     return h('div', { class: 'mystat' },
-      h('button', { onclick: function () { ui.tab = 'songs'; ui.songFilter = 'mine'; render(); window.scrollTo(0, 0); } }, h('b', null, mine.length + '曲'), h('span', null, '参加中（成立 ' + ok + '）')),
-      S.settings.showDates ? h('button', { class: un ? 'warn' : '', onclick: function () { ui.tab = 'dates'; render(); window.scrollTo(0, 0); } }, h('b', null, un ? un + '件' : 'OK'), h('span', null, un ? '日程の未回答' : '日程は回答済み'))
-        : h('button', { onclick: function () { ui.tab = 'songs'; ui.songFilter = 'open'; render(); window.scrollTo(0, 0); } }, h('b', null, S.songs.filter(function (x) { return songInfo(x).openForMe; }).length + '曲'), h('span', null, '自分のパートが空き')));
+      h('button', { onclick: function () { ui.tab = 'songs'; ui.songFilter = 'all'; ui.songName = my.id; render(); window.scrollTo(0, 0); } }, h('b', null, mine.length + '曲'), h('span', null, my.name + ' さんの参加（成立 ' + ok + '）')),
+      S.settings.showDates ? h('button', { class: un ? 'warn' : '', onclick: function () { ui.tab = 'dates'; render(); window.scrollTo(0, 0); } }, h('b', null, un ? un + '件' : 'OK'), h('span', null, un ? '日程の未回答' : '日程は回答済み')) : null);
   }
   /** URLだけリンクにして、ほかは文字のまま入れる */
   function linkify(text) {
