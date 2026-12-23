@@ -1245,7 +1245,7 @@
     var L = S.live, rows = tl.rows;
     var dl = L.eventDate ? (function () { var x = ymd(L.eventDate); return x.m + '/' + x.d + '(' + WD[x.wd] + ') ' + L.startTime + ' 開始'; })() : '';
     if (tl.state === 'empty') return h('div', { class: 'card hero' }, h('div', { class: 'lab' }, 'TIMETABLE'), h('div', { class: 'np' }, 'タイムテーブル準備中'), dl ? h('div', { class: 'meta' }, dl) : null);
-    if (tl.state === 'nodate') return h('div', { class: 'card hero' }, h('div', { class: 'lab' }, 'TIMETABLE'), h('div', { class: 'np' }, '全' + rows.length + '曲'), h('div', { class: 'meta' }, '開催日が決まったら時刻が出ます'));
+    if (tl.state === 'nodate') return h('div', { class: 'card hero' }, h('div', { class: 'lab' }, 'TIMETABLE'), h('div', { class: 'np' }, '全' + rows.filter(function (x) { return !isPlain(x.r); }).length + '曲'), h('div', { class: 'meta' }, '開催日が決まったら時刻が出ます'));
     if (tl.state === 'ended' || tl.state === 'after') {
       return h('div', { class: 'card hero' }, h('div', { class: 'lab' }, 'FINISHED'), h('div', { class: 'np' }, 'おつかれさまでした！'), h('div', { class: 'meta' }, '全' + rows.filter(function (x) { return !isPlain(x.r); }).length + '曲、終了しました'));
     }
@@ -1386,12 +1386,15 @@
     ctx.font = '700 32px ' + font;
     var sub = (L.eventDate ? dayLabel(L.eventDate) : '') + (L.startTime ? '  ' + L.startTime + '〜' + (L.endTime || '') : '') + (I.venue ? '  ＠' + I.venue : '');
     ctx.fillText(sub, pad, 130);
-    ctx.font = '400 24px ' + font; ctx.globalAlpha = .8; ctx.fillText('タイムテーブル（' + items.length + '曲・時刻は予定）', pad, 178); ctx.globalAlpha = 1;
-    var y = head;
+    // 曲の数は、撤収・休憩など演奏のない行を数えない（当日タブの「全〇曲」と同じ）
+    var songN = items.filter(function (it) { return !isPlain(it.x.r); }).length;
+    ctx.font = '400 24px ' + font; ctx.globalAlpha = .8; ctx.fillText('タイムテーブル（全' + songN + '曲・時刻は予定）', pad, 178); ctx.globalAlpha = 1;
+    var y = head, no = 0;
     items.forEach(function (it, i) {
+      var plain = isPlain(it.x.r); if (!plain) no++;
       ctx.fillStyle = i % 2 ? '#f4f6fa' : '#ffffff'; ctx.fillRect(0, y, W, it.h);
-      ctx.fillStyle = cssVar('--hero2'); ctx.font = fTime; ctx.fillText(it.x.sched !== null ? hm(it.x.sched) : String(i + 1), pad, y + 26);
-      ctx.fillStyle = '#8a90a2'; ctx.font = '700 20px ' + font; ctx.fillText((i + 1) + '曲目', pad, y + 70);
+      ctx.fillStyle = cssVar('--hero2'); ctx.font = fTime; ctx.fillText(it.x.sched !== null ? hm(it.x.sched) : (plain ? '' : String(no)), pad, y + 26);
+      ctx.fillStyle = '#8a90a2'; ctx.font = '700 20px ' + font; if (!plain) ctx.fillText(no + '曲目', pad, y + 70);
       ctx.fillStyle = '#1b2440'; ctx.font = fTitle;
       it.t.forEach(function (ln, k) { ctx.fillText(ln, colX, y + 26 + k * 44); });
       ctx.fillStyle = '#4a5370'; ctx.font = fWho;
