@@ -54,6 +54,25 @@
   .chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #eef1f6; color: #3c4560; white-space: nowrap; }
   .tag { display: inline-flex; padding: 1px 8px; border-radius: 6px; font-size: 12px; background: #f1f2f6; color: #4a5370; }
 
+  .adm-status { background: var(--teal-bg); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; display: grid; gap: 4px; }
+  .adm-status > div { display: flex; gap: 10px; }
+  .adm-status span { flex: none; width: 92px; color: var(--muted); font-weight: 700; }
+  .adm-status b { min-width: 0; word-break: break-word; }
+  .adm-group { border: 1px solid var(--line); border-radius: 12px; margin-bottom: 12px; overflow: hidden; background: #fff; }
+  .adm-h { padding: 9px 12px; font-size: 13px; font-weight: 800; background: #f6f7fa; border-bottom: 1px solid var(--line); }
+  .adm-h small { display: block; font-weight: 400; color: var(--muted); font-size: 11.5px; margin-top: 1px; }
+  .adm-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 12px; border: 0; border-top: 1px solid var(--line); background: #fff; text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
+  .adm-h + .adm-row { border-top: 0; }
+  .adm-row:active { background: #f3f5f9; }
+  .adm-row .ic { flex: none; width: 24px; text-align: center; font-size: 17px; }
+  .adm-row .tx { flex: 1; min-width: 0; }
+  .adm-row .tx b { display: block; font-size: 14px; }
+  .adm-row .tx small { display: block; color: var(--muted); font-size: 11.5px; margin-top: 1px; }
+  .adm-row .go { flex: none; color: #b5bac6; font-size: 20px; }
+  .adm-row.danger .tx b { color: var(--red); }
+  .adm-more { margin: 4px 2px 0; font-size: 13px; color: var(--muted); }
+  .adm-more summary { cursor: pointer; padding: 6px 0; }
+  .adm-more .adm-row { border: 1px solid var(--line); border-radius: 12px; margin-top: 6px; }
   .name-filter { flex: 1; min-width: 0; padding: 9px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: 14px; }
   .seg { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 10px; scrollbar-width: none; }
   .seg::-webkit-scrollbar { display: none; }
@@ -535,7 +554,7 @@
     if (opt.length) out.push(h('div', { class: 'muted small', style: 'margin:-2px 2px 10px' }, '※' + opt.join('・') + 'が空いていても、ほかのパートが揃えば成立' + (S.settings.drumOptional ? '（ドラムは打ち込み音源で対応）' : '')));
 
     if (isAdmin()) {
-      var tn = (S.timetable || []).length;
+      var tn = ttSongCount();
       out.push(h('div', { class: 'card', style: 'padding:10px 12px;margin-bottom:10px;border-color:var(--teal)' },
         h('div', { class: 'row', style: 'gap:8px;align-items:center;flex-wrap:wrap' },
           h('div', { class: 'grow', style: 'font-size:13.5px' }, h('b', null, '管理者：'), '当日のタイムテーブル ' + tn + '曲', S.live.eventDate ? '（' + dayLabel(S.live.eventDate) + '）' : '（開催日未定）',
@@ -677,7 +696,7 @@
          var ids = songs.filter(function (x) { return pick[x.id]; }).map(function (x) { return x.id; });
          if (!ids.length) { showErr(err, '当日やる曲を1つ以上選んでください'); return; }
          api('adminFixTimetable', { songIds: ids }).then(function (r) {
-           S = r.state; closeModal(); render(); toast('確定しました。タイムテーブルを公開しました（' + S.timetable.length + '曲）');
+           S = r.state; closeModal(); render(); toast('確定しました。タイムテーブルを公開しました（' + ttSongCount() + '曲）');
          }).catch(adminFail);
        } }, '確定して公開')]);
   }
@@ -691,7 +710,7 @@
   function ttAdd(s, info) {
     var go = function () {
       api('adminAddSongToTimetable', { auth: me, songId: s.id }).then(function (r) {
-        S = r.state; closeModal(); render(); toast(s.title + ' を当日の ' + S.timetable.length + '曲目に入れました');
+        S = r.state; closeModal(); render(); toast(s.title + ' を当日の ' + ttSongCount() + '曲目に入れました');
       }).catch(adminFail);
     };
     if (info.ok) { go(); return; }
@@ -1317,44 +1336,72 @@
     });
   }
 
+  /** タイムテーブルの曲の数（撤収・休憩など、演奏のない行は数えない） */
+  function ttSongCount() { return (S.timetable || []).filter(function (r) { return !isPlain(r); }).length; }
+
   function openAdminMenu() {
     var tl = S.live.eventDate ? timeline() : null;
-    var b = function (label, sub, fn, danger) {
-      return h('button', { class: 'btn ghost block', style: 'display:block;margin-bottom:8px;text-align:left;' + (danger ? 'color:var(--red)' : ''), onclick: fn },
-        label, sub ? h('div', { class: 'small', style: 'font-weight:400;opacity:.75' }, sub) : null);
+    var L = S.live, I = L.info || {}, tn = ttSongCount(), hasTt = (S.timetable || []).length > 0;
+    // 1行のボタン（左に絵文字、右に「›」。下に今の状態）
+    var b = function (icon, label, sub, fn, danger) {
+      return h('button', { class: 'adm-row' + (danger ? ' danger' : ''), onclick: fn },
+        h('span', { class: 'ic' }, icon),
+        h('span', { class: 'tx' }, h('b', null, label), sub ? h('small', null, sub) : null),
+        h('span', { class: 'go' }, '›'));
     };
-    var sec = function (t) { return h('div', { style: 'font-size:12px;font-weight:800;color:var(--muted);margin:12px 2px 6px' }, t); };
-    var L = S.live;
+    // まとまり（見出し＋ひとこと説明＋ボタン）
+    var group = function (title, note, rows) {
+      rows = rows.filter(Boolean);
+      return h('div', { class: 'adm-group' }, h('div', { class: 'adm-h' }, title, note ? h('small', null, note) : null), rows);
+    };
+    var when = L.eventDate ? dayLabel(L.eventDate) + ' ' + (L.startTime || '') + '〜' + (L.endTime || '') : '開催日はまだ決まっていません';
     modal('管理者メニュー', [
       adminAuth && adminAuth.weak ? h('div', { class: 'day-banner', style: 'display:flex;gap:8px;align-items:center' },
         h('span', { class: 'grow' }, '管理者の番号が短め（6桁未満）です。6桁以上に変えると、番号を当てられにくくなります'),
         h('button', { class: 'btn small', onclick: openAdminPinChange }, '変える')) : null,
-      sec('当日'),
-      b('📅 開催日・開始時刻', (L.eventDate ? dayLabel(L.eventDate) + ' ' + (L.startTime || '') + '〜' + (L.endTime || '') + '・1曲' + (L.slotMinutes || 15) + '分' : 'まだ決まっていません'), openSchedule),
-      (S.timetable || []).length ? b('🖼 タイムテーブルを画像で保存', 'LINEに貼る用。時刻は予定です', function () { closeModal(); exportTimetableImage(); }) : null,
-      b(L.ttFixed ? '🎼 当日やる曲を選び直す' : '🎼 曲を確定してタイムテーブルを公開', L.ttFixed ? '確定・公開中（曲は出せません）' : 'いまは下書き（管理者にしか見えません）', openFixTimetable),
-      L.ttFixed ? b('✏ 確定を取り消す（下書きに戻す）', 'また曲を出せるようになり、タイムテーブルはみんなから見えなくなります', openUnfixTimetable) : null,
-      b('🔀 曲順の並べ替え', (S.timetable || []).length ? (S.timetable.length + '曲') : 'タイムテーブルはまだ空です', openReorder),
-      b('📋 当日の案内を編集', '流れ・場所・ルール・お願い', function () { openInfoEdit(); }),
-      b('🎛 当日モード（いま：' + (L.dayMode ? 'ON' : 'OFF') + '）', 'ONの間は曲・候補日を出せません', function () { openDayMode(); }),
-      tl && tl.state !== 'empty' ? b('▶ 進行の操作', '当日タブの下に操作バーが出ます', function () { closeModal(); ui.tab = 'live'; render(); window.scrollTo(0, 0); }) : null,
-      tl && tl.manual ? b('時刻どおりの表示に戻す', '手で進めた進行をやめます', function () { closeModal(); liveDo('auto', null, '時刻どおりの表示に戻しました'); }) : null,
-      sec('メンバー'),
-      b('👤 メンバーを追加', '名前と楽器を入れるだけ（メンバータブからも誰でも追加できます）', function () { openProfile(null); }),
-      sec('管理者'),
-      b('🔑 管理者の暗証番号を変える', null, openAdminPinChange),
-      b('🗑 消えた曲を戻す', '消された曲はゴミ箱に残っています（新しい順に50曲）', openTrash),
-      b('管理者をやめる（この端末）', null, function () { var a = adminAuth; api('adminLogout', {}).catch(function () {}); setAdminAuth(null); closeModal(); render(); toast('管理者メニューを閉じました'); }),
-      sec('お知らせ'),
-      b('📢 お知らせを書く', null, openNoticeAdd),
-      sec('作り直し'),
-      b('成立した曲からタイムテーブルを作り直す', '今のタイムテーブルは消えます', function () {
-        modal('作り直しますか？', [h('div', null, '「曲」タブで成立している曲を、出された順に並べてタイムテーブルを作ります。今のタイムテーブル（並べ替えも含む）は消えて置き換わります。')],
-          [h('button', { class: 'btn ghost', onclick: closeModal }, 'やめる'),
-           h('button', { class: 'btn', style: 'background:var(--red)', onclick: function () {
-             api('buildTimetable', { auth: me }).then(function (r) { applyLive(r); closeModal(); render(); toast('作り直しました'); }).catch(adminFail);
-           } }, '作り直す')]);
-      }, true)
+      // いまの状態（ひと目でわかるように）
+      h('div', { class: 'adm-status' },
+        h('div', null, h('span', null, '次回'), h('b', null, when + (I.venue ? '・' + I.venue : ''))),
+        h('div', null, h('span', null, 'タイムテーブル'), h('b', null, !hasTt ? 'まだ空です' : (L.ttFixed ? '確定・公開中' : '下書き（管理者だけに見える）') + '・' + tn + '曲')),
+        h('div', null, h('span', null, '曲の募集'), h('b', null, L.ttFixed ? '止めています（確定中）' : L.dayMode ? '止めています（当日モード）' : '受付中'))),
+
+      group('① 開催の案内', 'みんなに見せる情報', [
+        b('📅', '開催日・時間', L.eventDate ? when + '・1曲' + (L.slotMinutes || 15) + '分' : 'まだ決まっていません', openSchedule),
+        b('📋', '当日の案内を編集', '場所・流れ・参加費・ルール・お願い', function () { openInfoEdit(); }),
+        b('📢', 'お知らせを書く', 'ホームのいちばん上に出ます', openNoticeAdd)
+      ]),
+
+      group('② 曲とタイムテーブル', L.ttFixed ? '確定中は、みんなは曲・パート・参加者を変えられません' : '曲を選んで確定すると、みんなに公開されます', [
+        b('🎼', L.ttFixed ? '当日やる曲を選び直す' : '曲を確定してタイムテーブルを公開', L.ttFixed ? '入れる曲・外す曲を変える' : 'いまは下書きです', openFixTimetable),
+        hasTt ? b('🔀', '曲順の並べ替え', tn + '曲・ドラマーごとにまとめることもできます', openReorder) : null,
+        hasTt ? b('🖼', 'タイムテーブルを画像で保存', 'LINEに貼る用（全' + tn + '曲）', function () { closeModal(); exportTimetableImage(); }) : null,
+        b('🗑', '消えた曲を戻す', '消された曲はゴミ箱に残っています', openTrash),
+        L.ttFixed ? b('↩', '確定を取り消す（下書きに戻す）', 'また曲を出せるようになります。タイムテーブルはみんなから見えなくなります', openUnfixTimetable, true) : null
+      ]),
+
+      group('③ 当日', '本番の日に使います', [
+        tl && tl.state !== 'empty' ? b('▶', '進行の操作', '当日タブの下に「次の曲へ」などのボタンが出ます', function () { closeModal(); ui.tab = 'live'; render(); window.scrollTo(0, 0); }) : null,
+        tl && tl.manual ? b('🕒', '時刻どおりの表示に戻す', '手で進めた進行をやめます', function () { closeModal(); liveDo('auto', null, '時刻どおりの表示に戻しました'); }) : null,
+        b('🎛', '当日モード（いま：' + (L.dayMode ? 'ON' : 'OFF') + '）', 'ONの間は曲を出せません。ふだんは開催日に自動でONになります', function () { openDayMode(); })
+      ]),
+
+      group('④ メンバー', null, [
+        b('👤', 'メンバーを追加', 'メンバータブからはだれでも追加できます', function () { openProfile(null); })
+      ]),
+
+      group('⑤ 管理者の設定', null, [
+        b('🔑', '管理者の暗証番号を変える', '6〜8桁。変えるとほかの端末のログインは切れます', openAdminPinChange),
+        b('🚪', '管理者をやめる（この端末）', null, function () { api('adminLogout', {}).catch(function () {}); setAdminAuth(null); closeModal(); render(); toast('管理者メニューを閉じました'); })
+      ]),
+
+      h('details', { class: 'adm-more' }, h('summary', null, 'めったに使わない操作'),
+        b('⚠', '成立した曲からタイムテーブルを作り直す', '今のタイムテーブル（並べ替えも含む）は消えて置き換わります', function () {
+          modal('作り直しますか？', [h('div', null, '「曲」タブで成立している曲を、出された順に並べてタイムテーブルを作ります。今のタイムテーブル（並べ替えも含む）は消えて置き換わります。')],
+            [h('button', { class: 'btn ghost', onclick: closeModal }, 'やめる'),
+             h('button', { class: 'btn', style: 'background:var(--red)', onclick: function () {
+               api('buildTimetable', { auth: me }).then(function (r) { applyLive(r); closeModal(); render(); toast('作り直しました'); }).catch(adminFail);
+             } }, '作り直す')]);
+        }, true))
     ], [h('button', { class: 'btn ghost', onclick: closeModal }, '閉じる')]);
   }
 
