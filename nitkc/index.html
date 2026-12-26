@@ -1290,7 +1290,7 @@
     var done = shown.filter(function (x) { return x.status === 'done'; });
     var foldDone = !qv && !ui.showDone && done.length && done.length < shown.length;
     if (foldDone) listEl.appendChild(h('button', { class: 'btn ghost small block', style: 'margin-bottom:10px', onclick: function () { ui.showDone = true; updateLive(); } }, '終わった曲を表示（' + done.length + '曲）'));
-    var rcp = infoForPerformer() ? receptionPlan(tl.rows.map(function (x) { return x.r; })) : [];
+    var rcp = infoForPerformer() ? receptionPlan(tl.rows.map(function (x) { return x.r; }), S.live.reception) : [];
     var rcpAt = {}; rcp.forEach(function (b) { rcpAt[b.from] = b; });
     var rcpHit = function (b) { return qv && b.names.some(function (n) { return n.toLowerCase().indexOf(qv) >= 0; }); };
     if (qv && rcp.length) {
@@ -1301,7 +1301,8 @@
     var rcpBand = function (b) {
       var a = tl.rows[b.from], z = tl.rows[b.to];
       return h('div', { class: 'rcp' + (rcpHit(b) ? ' hit' : '') }, h('span', null, '🎫'), h('span', null, '受付 ', h('b', null, b.names.join('・') || '（未定）')),
-        a.sched !== null ? h('span', { class: 'tm2' }, hm(a.sched) + '〜' + hm(z.sched + z.dur)) : null);
+        a.sched !== null ? h('span', { class: 'tm2' }, hm(a.sched) + '〜' + hm(z.sched + z.dur)) : null,
+        isAdmin() ? h('button', { class: 'linkish', style: 'font-size:12px;margin-left:6px', onclick: openReception }, '編集') : null);
     };
     tl.rows.forEach(function (x) {
       var b = rcpAt[x.i];
@@ -1428,6 +1429,7 @@
       group('② 曲とタイムテーブル', L.ttFixed ? '確定中は、みんなは曲・パート・参加者を変えられません' : '曲を選んで確定すると、みんなに公開されます', [
         b('🎼', L.ttFixed ? '当日やる曲を選び直す' : '曲を確定してタイムテーブルを公開', L.ttFixed ? '入れる曲・外す曲を変える' : 'いまは下書きです', openFixTimetable),
         hasTt ? b('🔀', '曲順の並べ替え', tn + '曲・ドラマーごとにまとめることもできます', openReorder) : null,
+        hasTt ? b('🎫', '受付係', 'ドラマーが変わるたびに2人。自動で組んだものを入れ替えられます', openReception) : null,
         hasTt ? b('🖼', 'タイムテーブルを画像で保存', 'LINEに貼る用（全' + tn + '曲）', function () { closeModal(); exportTimetableImage(); }) : null,
         b('🗑', '消えた曲を戻す', '消された曲はゴミ箱に残っています', openTrash),
         L.ttFixed ? b('↩', '確定を取り消す（下書きに戻す）', 'また曲を出せるようになります。タイムテーブルはみんなから見えなくなります', openUnfixTimetable, true) : null
@@ -1546,8 +1548,10 @@
     });
     return out;
   }
-  function receptionPlan(T) {
-    T = T || [];
+  function rcpKey(r) { return String((r && r.title) || '').trim(); }
+  // fixed = { まとまりの1曲目の曲名: [名前, 名前] }（管理者が手で決めたもの）。決めていないまとまりだけ自動で組む
+  function receptionPlan(T, fixed) {
+    T = T || []; fixed = fixed || {};
     var songIdx = []; T.forEach(function (r, i) { if (!isPlain(r)) songIdx.push(i); });
     if (songIdx.length < 2) return [];
     var last = songIdx[songIdx.length - 1], blocks = [];
@@ -1563,7 +1567,6 @@
     songIdx.forEach(function (i) { rcpNames(T[i]).forEach(function (n) { if (order.indexOf(n) < 0) order.push(n); songCount[n] = (songCount[n] || 0) + 1; }); });
     var drumAt = {}; blocks.forEach(function (b, j) { if (isDrumKey(b.key)) (drumAt[b.key] = drumAt[b.key] || []).push(j); });
     var drummers = order.filter(function (n) { return drumAt[n]; });
-    Object.keys(drumAt).forEach(function (n) { if (drummers.indexOf(n) < 0) drummers.push(n); });
     var busy = blocks.map(function (b, j) {
       var set = {}; b.songs.forEach(function (i) { rcpNames(T[i]).forEach(function (n) { set[n] = 1; }); });
       var nx = blocks[j + 1]; if (nx) rcpNames(T[nx.songs[0]]).forEach(function (n) { set[n] = 1; });
@@ -1573,40 +1576,51 @@
       if (busy[j][n]) return false;
       return !(drumAt[n] || []).some(function (d) { return Math.abs(d - j) <= 1; });
     };
-    // ドラマーだけで、なるべく多く・かたよりなく割り当てる（全部ためして一番よいもの）
-    var opts = blocks.map(function (_, j) {
-      var av = drummers.filter(function (n) { return free(n, j); }), o = [[]];
-      av.forEach(function (a, x) { o.push([a]); for (var y = x + 1; y < av.length; y++) o.push([a, av[y]]); });
-      return o;
+    // 手で決めたまとまり。そこに入った人は、ほかでは使わない（1人1回）
+    var used = {};
+    var pick = blocks.map(function (b) {
+      var f = fixed[rcpKey(T[b.from])];
+      if (!f) return null;
+      var c = f.filter(function (n) { return n; }); c.forEach(function (n) { used[n] = 1; });
+      return { names: f.slice(0, 2), manual: true };
     });
-    var best = null, cur = [], load = {};
-    (function dfs(j) {
-      if (j === blocks.length) {
-        var slots = 0, sq = 0, rep = 0;
-        cur.forEach(function (c, x) { slots += c.length; if (x) c.forEach(function (n) { if (cur[x - 1].indexOf(n) >= 0) rep++; }); });
-        Object.keys(load).forEach(function (n) { sq += load[n] * load[n]; });
-        var score = slots * 1000 - sq * 10 - rep;
-        if (!best || score > best.score) best = { score: score, pick: cur.map(function (c) { return c.slice(); }) };
+    // 残りのまとまりに、ドラマーを1人1回まで、なるべく多く入れる（全部ためして一番よいもの）
+    var auto = []; blocks.forEach(function (_, j) { if (!pick[j]) auto.push(j); });
+    var dr = drummers.filter(function (n) { return !used[n]; });
+    var best = { n: -1, a: {} }, cur = {};
+    (function dfs(x, cnt) {
+      if (x === dr.length) {
+        var sc = cnt * 100 + auto.filter(function (j) { return (cur[j] || []).length; }).length; // ドラマーを多く、なるべく別々の時間に
+        if (sc > best.n) best = { n: sc, a: JSON.parse(JSON.stringify(cur)) };
         return;
       }
-      opts[j].forEach(function (c) { cur.push(c); c.forEach(function (n) { load[n] = (load[n] || 0) + 1; }); dfs(j + 1); c.forEach(function (n) { load[n]--; }); cur.pop(); });
-    })(0);
-    var pick = best.pick, cnt = {};
-    pick.forEach(function (c) { c.forEach(function (n) { cnt[n] = (cnt[n] || 0) + 1; }); });
-    // 足りないところは、ドラマー以外で出番の少ない人から（前のまとまりと同じ人は避ける）
-    pick.forEach(function (c, j) {
+      var n = dr[x];
+      auto.forEach(function (j) { if (free(n, j) && (cur[j] || []).length < 2) { (cur[j] = cur[j] || []).push(n); dfs(x + 1, cnt + 1); cur[j].pop(); } });
+      dfs(x + 1, cnt);
+    })(0, 0);
+    auto.forEach(function (j) { pick[j] = { names: (best.a[j] || []).slice(), manual: false }; pick[j].names.forEach(function (n) { used[n] = 1; }); });
+    // 足りないところは、ドラマー以外で出番の少ない人から（1人1回）。空いている人が少ない時間から先に決める
+    var nFree = function (j) { return order.filter(function (n) { return !used[n] && free(n, j); }).length; };
+    auto.slice().sort(function (a, b) { return nFree(a) - nFree(b) || a - b; }).forEach(function (j) {
+      var c = pick[j].names;
       while (c.length < 2) {
-        var cand = order.filter(function (n) { return drummers.indexOf(n) < 0 && c.indexOf(n) < 0 && free(n, j); });
+        var cand = order.filter(function (n) { return !used[n] && free(n, j); });
         if (!cand.length) break;
-        cand.sort(function (a, b) {
-          var pa = (j && pick[j - 1].indexOf(a) >= 0 ? 50 : 0) + (cnt[a] || 0) * 10 + (songCount[a] || 0);
-          var pb = (j && pick[j - 1].indexOf(b) >= 0 ? 50 : 0) + (cnt[b] || 0) * 10 + (songCount[b] || 0);
-          return pa - pb || order.indexOf(a) - order.indexOf(b);
-        });
-        c.push(cand[0]); cnt[cand[0]] = (cnt[cand[0]] || 0) + 1;
+        cand.sort(function (a, b) { return (songCount[a] || 0) - (songCount[b] || 0) || order.indexOf(a) - order.indexOf(b); });
+        c.push(cand[0]); used[cand[0]] = 1;
       }
     });
-    return blocks.map(function (b, j) { return { from: b.from, to: b.to, key: b.key, names: pick[j] }; });
+    return blocks.map(function (b, j) {
+      return { from: b.from, to: b.to, key: b.key, names: pick[j].names.filter(function (n) { return n; }), manual: pick[j].manual,
+        busy: busy[j], drumAt: drumAt, j: j };
+    });
+  }
+  // その人がそのまとまりで受付をすると困る理由（なければ ''）
+  function rcpProblem(b, n) {
+    if (!n) return '';
+    if (b.busy[n]) return 'この時間に出番（かスタンバイ）があります';
+    if ((b.drumAt[n] || []).some(function (d) { return Math.abs(d - b.j) <= 1; })) return '叩く直前・直後です';
+    return '';
   }
 
   /* ---------- 曲順：ドラマーごとにまとめる ---------- */
@@ -1668,6 +1682,54 @@
       if (last && last.key === k) last.to = pos; else runs.push({ key: k, from: pos, to: pos });
     });
     return runs;
+  }
+
+  function openReception() {
+    var T = S.timetable || [];
+    var tl = timeline();
+    var plan = receptionPlan(T, S.live.reception);
+    if (!plan.length) { toast('タイムテーブルに曲が2曲以上入ると、受付係を組めます', true); return; }
+    var people = [];
+    T.forEach(function (r) { if (!isPlain(r)) rcpNames(r).forEach(function (n) { if (people.indexOf(n) < 0) people.push(n); }); });
+    (S.members || []).forEach(function (m) { if (people.indexOf(m.name) < 0) people.push(m.name); });
+    var err = h('div'), listEl = h('div');
+    var edit = {}; plan.forEach(function (b) { edit[rcpKey(T[b.from])] = b.manual ? b.names.slice() : null; });
+    function draw() {
+      var fixed = {}; Object.keys(edit).forEach(function (k) { if (edit[k]) fixed[k] = edit[k]; });
+      var p2 = receptionPlan(T, fixed), cnt = {};
+      p2.forEach(function (b) { b.names.forEach(function (n) { cnt[n] = (cnt[n] || 0) + 1; }); });
+      listEl.textContent = '';
+      p2.forEach(function (b) {
+        var k = rcpKey(T[b.from]), a = tl.rows[b.from], z = tl.rows[b.to];
+        var sels = [0, 1].map(function (x) {
+          var cur = b.names[x] || '';
+          var sel = h('select', { style: 'flex:1;min-width:0', onchange: function () {
+            var v = [0, 1].map(function (y) { return y === x ? sel.value : (b.names[y] || ''); });
+            edit[k] = v; draw();
+          } }, [h('option', { value: '' }, '（空き）')].concat(people.map(function (n) { var o = h('option', { value: n }, n); if (n === cur) o.selected = true; return o; })));
+          return sel;
+        });
+        var warns = b.names.map(function (n) { var w = rcpProblem(b, n); return w ? n + '：' + w : (cnt[n] > 1 ? n + '：ほかの時間にも入っています' : ''); }).filter(Boolean);
+        listEl.appendChild(h('div', { style: 'padding:10px 0;border-bottom:1px solid var(--line)' },
+          h('div', { class: 'row', style: 'gap:8px;align-items:center;margin-bottom:6px;font-size:13px' },
+            h('b', null, (a.sched !== null ? hm(a.sched) + '〜' + hm(z.sched + z.dur) : '') + '　' + ({ '打ち込み': '🎛 打ち込み', 'ドラムなし': '🎸 ドラムなし' }[b.key] || '🥁 ' + b.key)),
+            h('span', { class: 'muted small grow', style: 'text-align:right' }, b.manual ? '手で決めた' : '自動'),
+            b.manual ? h('button', { class: 'linkish small', onclick: function () { edit[k] = null; draw(); } }, '自動に戻す') : null),
+          h('div', { class: 'row', style: 'gap:6px' }, sels),
+          warns.length ? h('div', { class: 'small', style: 'color:var(--amber);margin-top:4px' }, '⚠ ' + warns.join(' / ')) : null));
+      });
+    }
+    draw();
+    modal('受付係', [err,
+      h('div', { class: 'muted small', style: 'margin-bottom:6px' }, 'ドラマーが変わるたびに2人。基本はドラマーで、叩く直前・直後と出番のある時間には入れません（1人1回）。名前を選ぶとその区切りは「手で決めた」になり、ほかの区切りは自動で組み直します'),
+      h('button', { class: 'btn ghost small', onclick: function () { Object.keys(edit).forEach(function (k) { edit[k] = null; }); draw(); } }, '全部自動に戻す'),
+      listEl],
+      [h('button', { class: 'btn ghost', onclick: closeModal }, 'やめる'),
+       h('button', { class: 'btn', onclick: function () {
+         var plan2 = {}; Object.keys(edit).forEach(function (k) { if (edit[k]) plan2[k] = edit[k]; });
+         api('adminSetReception', { auth: me, plan: plan2 }).then(function (r) { applyLive(r); closeModal(); render(); toast('受付係を保存しました'); })
+           .catch(function (e) { showErr(err, e); });
+       } }, '保存')]);
   }
 
   function openReorder() {
