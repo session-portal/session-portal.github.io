@@ -1577,7 +1577,9 @@
       var r = T[i], b = blocks[blocks.length - 1];
       if (isPlain(r)) { if (b) b.to = i; continue; }
       var k = drumKey(r);
-      if (b && b.key === k) { b.to = i; b.songs.push(i); }
+      // 打ち込みはドラムの交代と考えない（前の区切りに入れる。最初が打ち込みのときだけ区切りを始める）
+      if (b && (b.key === k || k === '打ち込み')) { b.to = i; b.songs.push(i); }
+      else if (b && b.key === '打ち込み' && b.songs.every(function (j) { return drumKey(T[j]) === '打ち込み'; })) { b.key = k; b.to = i; b.songs.push(i); }
       else blocks.push({ key: k, from: i, to: i, songs: [i] });
     }
     var isDrumKey = function (k) { return k !== '打ち込み' && k !== 'ドラムなし' && k !== 'その他'; };
