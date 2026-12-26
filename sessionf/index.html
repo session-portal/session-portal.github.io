@@ -1482,8 +1482,11 @@
       var t = wrap(x.r.title || '（曲名なし）', colW, fTitle), w = who ? wrap(who, colW, fWho) : [];
       return { x: x, t: t, w: w, h: 26 + t.length * 44 + w.length * 36 + 22 };
     });
-    var head = 230, foot = 90;
-    cv.width = W; cv.height = head + items.reduce(function (a, b) { return a + b.h; }, 0) + foot;
+    var head = 230, foot = 90, bandH = 62;
+    // 演者向けで保存したときは、受付係の帯も入れる（お客さん向けには入れない）
+    var rcpAt = {};
+    if (infoForPerformer()) receptionPlan(tl.rows.map(function (x) { return x.r; }), L.reception).forEach(function (b) { rcpAt[b.from] = b; });
+    cv.width = W; cv.height = head + items.reduce(function (a, b) { return a + b.h; }, 0) + Object.keys(rcpAt).length * bandH + foot;
     var g = ctx.createLinearGradient(0, 0, W, head); g.addColorStop(0, cssVar('--hero1')); g.addColorStop(1, cssVar('--hero2'));
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, head);
     ctx.fillStyle = '#fff'; ctx.textBaseline = 'top';
@@ -1496,6 +1499,19 @@
     ctx.font = '400 24px ' + font; ctx.globalAlpha = .8; ctx.fillText('タイムテーブル（全' + songN + '曲・時刻は予定）', pad, 178); ctx.globalAlpha = 1;
     var y = head, no = 0;
     items.forEach(function (it, i) {
+      var rb = rcpAt[it.x.i];
+      if (rb) {
+        var z = tl.rows[rb.to];
+        ctx.fillStyle = '#fff3d6'; ctx.fillRect(0, y, W, bandH);
+        ctx.fillStyle = '#e6b24a'; ctx.fillRect(0, y, 10, bandH);
+        ctx.fillStyle = '#6b4a00'; ctx.font = '800 27px ' + font;
+        ctx.fillText('🎫 受付：' + (rb.names.join('・') || '未定'), pad, y + 16);
+        if (it.x.sched !== null) {
+          var tt = hm(it.x.sched) + '〜' + hm(z.sched + z.dur);
+          ctx.font = '700 24px ' + font; ctx.fillText(tt, W - pad - ctx.measureText(tt).width, y + 19);
+        }
+        y += bandH;
+      }
       var plain = isPlain(it.x.r); if (!plain) no++;
       ctx.fillStyle = i % 2 ? '#f4f6fa' : '#ffffff'; ctx.fillRect(0, y, W, it.h);
       ctx.fillStyle = cssVar('--hero2'); ctx.font = fTime; ctx.fillText(it.x.sched !== null ? hm(it.x.sched) : (plain ? '' : String(no)), pad, y + 26);
