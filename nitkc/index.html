@@ -1067,8 +1067,8 @@
       h('div', { id: 'live-list' }),
       h('div', { class: 'row wrap', style: 'justify-content:center;gap:14px;margin-top:14px' },
         S.appUrl ? h('button', { class: 'linkish', onclick: function () {
-          openCopy('お客さんに送るURL', 'このURLをそのまま送れます。「演者の方」を押さなければ、ホームの案内（観覧者向け）とタイムテーブルだけが表示されます', S.appUrl);
-        } }, 'お客さんに送るURL') : null,
+          openCopy('URLを共有する', 'このURLをそのまま送れます。「演者の方」を押さなければ、ホームの案内（観覧者向け）とタイムテーブルだけが表示されます', S.appUrl);
+        } }, 'URLを共有する') : null,
         h('button', { class: 'linkish', style: 'opacity:.6', onclick: openAdminLogin }, isAdmin() ? '管理者メニュー' : '管理者'))
     ];
     return out;
@@ -1218,8 +1218,8 @@
     if (hasInfo() || isAdmin()) out = out.concat(viewInfo());
     out.push(h('div', { class: 'row wrap', style: 'justify-content:center;gap:14px;margin-top:18px' },
       !ui.audience && S.appUrl ? h('button', { class: 'linkish', onclick: function () {
-        openCopy('お客さんに送るURL', 'このURLをそのまま送れます。「演者の方」を押さなければ、ホームの案内（観覧者向け）とタイムテーブルだけが表示されます', S.appUrl);
-      } }, 'お客さんに送るURL') : null,
+        openCopy('URLを共有する', 'このURLをそのまま送れます。「演者の方」を押さなければ、ホームの案内（観覧者向け）とタイムテーブルだけが表示されます', S.appUrl);
+      } }, 'URLを共有する') : null,
       h('button', { class: 'linkish', style: 'opacity:.6', onclick: openAdminLogin }, isAdmin() ? '管理者メニュー' : '管理者'),
       ui.audience ? h('button', { class: 'linkish', onclick: openPerfAsk }, '出演者の方はこちら（曲・メンバー）') : null));
     return out;
