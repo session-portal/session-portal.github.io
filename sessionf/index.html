@@ -263,8 +263,9 @@
   .tt-acts button.run { border-color: var(--teal); color: var(--teal); }
   .adminbar { position: fixed; left: 0; right: 0; bottom: calc(56px + env(safe-area-inset-bottom)); z-index: 25; background: #1b2440; color: #fff; display: flex; align-items: center; gap: 6px; padding: 8px 12px; box-shadow: 0 -4px 14px rgba(0,0,0,.15); }
   body.audience .adminbar { bottom: env(safe-area-inset-bottom); }
-  .adminbar .lbl2 { font-size: 11px; font-weight: 800; opacity: .75; margin-right: auto; }
-  .adminbar button { border: 0; border-radius: 9px; padding: 9px 13px; font-weight: 800; font-size: 14px; background: rgba(255,255,255,.14); color: #fff; }
+  .adminbar .lbl2 { font-size: 11px; font-weight: 800; opacity: .8; margin-right: auto; flex: 1; min-width: 0; line-height: 1.35; }
+  .adminbar .lbl2 small { display: block; font-weight: 600; opacity: .8; font-size: 10px; }
+  .adminbar button { white-space: nowrap; flex: none; border: 0; border-radius: 9px; padding: 9px 11px; font-weight: 800; font-size: 14px; background: rgba(255,255,255,.14); color: #fff; }
   .adminbar button.go { background: var(--teal); }
   .adminbar button:disabled { opacity: .4; }
   main.has-admin { padding-bottom: calc(160px + env(safe-area-inset-bottom)); }
@@ -1405,7 +1406,7 @@
     var canPrev = tl.cur > 0;
     var nextLabel = tl.cur < 0 ? (tl.state === 'ended' || tl.state === 'after' ? '終了済み' : '▶ 1曲目を始める') : tl.cur >= last ? '■ 終わりにする' : '次の曲へ ▶';
     return h('div', { class: 'adminbar' },
-      h('span', { class: 'lbl2' }, '本番の進行' + (tl.manual ? '' : '（いまは予定の時刻どおり）')),
+      h('span', { class: 'lbl2' }, '本番の進行', h('small', null, tl.manual ? '手で進めています' : '予定の時刻で表示中')),
       h('button', { disabled: !canPrev, onclick: function () { liveDo('start', tl.cur - 1, '1つ戻しました'); } }, '◀ 前の曲'),
       h('button', { class: 'go', onclick: function () {
         if (tl.state === 'ended') { toast('終了済みです。上の「予定の時刻どおりの表示に戻す」で戻せます'); return; }
