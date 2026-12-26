@@ -279,10 +279,10 @@
 <script>
 (function () {
   'use strict';
-  // ほかのサイトに埋め込まれて、だまして押させる（クリックジャッキング）のを防ぐ。公開ページ（github.io）でだけ
+  
   if (window.top !== window.self && /\.github\.io$/.test(location.hostname)) { document.documentElement.innerHTML = ''; try { window.top.location = location.href; } catch (e) {} return; }
 
-  /* ---------- 基本 ---------- */
+   
   var INST = {
     'ボーカル':   { c: '#d9466f', bg: '#fdeaf0', short: 'Vo' },
     'ギター':     { c: '#e07b12', bg: '#fff0de', short: 'Gt' },
@@ -291,7 +291,7 @@
     'キーボード': { c: '#0f978f', bg: '#ddf3f1', short: 'Key' }
   };
   var WD = ['日', '月', '火', '水', '木', '金', '土'];
-  // 同じドメインに団体ごとのページが並ぶので、保存場所は団体（ページのパス）ごとに分ける
+  
   var NS = window.SESSION_API ? ':' + location.pathname.replace(/index\.html$/, '') : '';
   var STORE = 'sessionPortal.me.v1' + NS;
 
@@ -299,14 +299,14 @@
   var me = loadMe();
   var ui = { tab: 'home', memberFilter: '', songFilter: 'all', songName: '', open: {} };
 
-  // 団体ごとに分ける前の保存も読む（別の団体のものなら、読み込み後に自動で外れる）
+  
   function loadMe() { try { return JSON.parse(localStorage.getItem(STORE) || (NS && localStorage.getItem('sessionPortal.me.v1')) || 'null'); } catch (e) { return window.__me || null; } }
   function saveMe(v) { me = v; window.__me = v; try { v ? localStorage.setItem(STORE, JSON.stringify(v)) : localStorage.removeItem(STORE); } catch (e) {} }
 
   var busyCount = 0;
   function busy(d) { busyCount += d; document.getElementById('busy').classList.toggle('on', busyCount > 0); }
 
-  // GitHub Pages に置いたときは、この値（Apps Script の /exec のURL）に POST で問い合わせる
+  
   var API_URL = window.SESSION_API || '';
   var ADMIN_FNS = /^(admin|liveControl$|buildTimetable$)/;
   function api(fn, arg, quiet) {
@@ -368,7 +368,7 @@
     clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.className = ''; }, bad ? 4200 : 2200);
   }
 
-  /* ---------- データの見方 ---------- */
+   
   function member(id) { return S.members.find(function (m) { return m.id === id; }) || null; }
   function myself() { return me ? member(me.id) : null; }
   function nameOf(id) { var m = member(id); return m ? m.name : '（退会）'; }
@@ -439,9 +439,9 @@
     return S.dates.filter(function (d) { return !d.answers[me.id]; }).length;
   }
 
-  /* ---------- 全体の描画 ---------- */
+   
   function render() {
-    // 演者か観覧者かは、「あなたは演者ですか？」で選んだかどうか（管理者は演者として扱う）
+    
     ui.audience = !perfMode && !isAdmin();
     document.getElementById('title').textContent = S.settings.groupName;
     document.title = S.settings.groupName;
@@ -484,8 +484,8 @@
     if (ui.tab === 'live') updateLive(); else { mount('admin-slot', null); document.getElementById('view').classList.remove('has-admin'); }
   }
 
-  /* ---------- メンバー ---------- */
-  /** その人が入っている曲を、パートごとにまとめる → [{ part, songs: [song] }]（パートの順は名簿のパート順） */
+   
+   
   function memberParts(m) {
     var by = {};
     S.songs.forEach(function (s) { s.parts.forEach(function (p) { if ((s.entries[p] || []).indexOf(m.id) >= 0) (by[p] = by[p] || []).push(s); }); });
@@ -498,7 +498,7 @@
     out.push(h('div', { class: 'row', style: 'margin-bottom:10px;align-items:center' },
       h('button', { class: 'btn', onclick: function () { openProfile(null); } }, '＋ メンバーを追加'),
       h('div', { class: 'muted small grow' }, 'みんなが入っている曲を、パートごとにまとめています')));
-    // 絞り込み：パート（その人が入っているパート）
+    
     var f = ui.memberFilter;
     if (f && S.parts.indexOf(f) < 0) f = ui.memberFilter = '';
     var info = S.members.map(function (m) {
@@ -514,7 +514,7 @@
     })));
 
     var list = info.filter(function (x) { return !f || x.parts.some(function (g) { return g.part === f; }); });
-    // 自分 → 参加が多い順 → 名前の順。曲に入っていない人は最後
+    
     list.sort(function (a, b) {
       return ((b.m.id === (me && me.id)) - (a.m.id === (me && me.id))) || (b.n - a.n) || a.m.name.localeCompare(b.m.name, 'ja');
     });
@@ -557,7 +557,7 @@
     modal(null, body, acts);
   }
 
-  /** 管理者が暗証番号を配る（取り込んだ人の最初の番号・忘れた人の再発行） */
+   
   function openIssuePin(m) {
     var msg = m.claimed ? m.name + ' さんの暗証番号を新しくします。今の番号は使えなくなります。' : m.name + ' さんの最初の暗証番号を作ります。';
     if (!confirm(msg + 'よろしいですか？')) return;
@@ -566,7 +566,7 @@
     }).catch(adminFail);
   }
 
-  /* ---------- 曲 ---------- */
+   
   function viewSongs() {
     var out = [];
     var rows = sortedSongs();
@@ -599,9 +599,9 @@
           ? '確定中は、だれも曲を出せません。各曲の「当日に入れる／外す」でも直せます'
           : '確定するまで、タイムテーブルは管理者にしか見えません。各曲の「＋ 当日に入れる」で少しずつ入れることもできます')));
     }
-    // 絞り込み：成立・募集中 と、名前（その人が入っている曲）
+    
     if (['all', 'ok', 'wait'].indexOf(ui.songFilter) < 0) ui.songFilter = 'all';
-    var count = {}; // 名前ごとの参加曲数（入っている人だけ）
+    var count = {}; 
     S.songs.forEach(function (x) {
       var seen = {};
       Object.keys(x.entries).forEach(function (p) { x.entries[p].forEach(function (id) { if (!seen[id]) { seen[id] = 1; count[id] = (count[id] || 0) + 1; } }); });
@@ -632,7 +632,7 @@
     return out;
   }
 
-  // タイムテーブル確定中は、曲・パート・参加者を変えられない（管理者だけ変えられる）
+  
   function songsLocked() { return !!(S.live && S.live.ttFixed) && !isAdmin(); }
   function songCard(s, info) {
     var my = myself();
@@ -644,7 +644,7 @@
       var backing = !who.length && ((p === 'Dr' && S.settings.drumOptional) || (p === 'Key' && S.settings.keyOptional));
       var cell = h('div', { class: 'part' + (who.length ? '' : backing ? ' backing' : ' empty') }, partChip(p));
       if (who.length) {
-        // 1人1行。長い名前は2行まで出して「…」（押すと全部の名前が出る）
+        
         cell.appendChild(h('div', { class: 'who' }, who.map(function (id) {
           var full = nameOf(id), mine = (!!me && id === me.id) || (!!ui.songName && id === ui.songName);
           return !canChange ? h('div', { class: 'nm' + (mine ? ' me' : ''), title: full }, full)
@@ -655,7 +655,7 @@
       }
       if (canChange) {
         var inIt = !!me && who.indexOf(me.id) >= 0;
-        // 人が入っているパートには「入る」を出さない（入れ替えは名前を押して外してから）
+        
         if (inIt) cell.appendChild(h('button', { class: 'in', onclick: function () { leavePart(s, p, me.id); } }, '✓ 参加中'));
         else if (!who.length) cell.appendChild(h('button', { onclick: function () { joinPart(s, p); } }, '入る'));
         else cell.appendChild(h('button', { class: 'more', onclick: function () { joinPart(s, p, true); } }, '＋ もう1人'));
@@ -672,12 +672,12 @@
         s.note ? h('span', { class: 'tag' }, s.note) : null,
         canChange ? h('button', { class: 'linkish', onclick: function () { removeSong(s); } }, 'この曲を消す') : null,
         s.updatedBy ? h('span', null, '最終編集：' + nameOf(s.updatedBy)) : null,
-        // 編集（曲名・パートの追加と削除）は、演者ならだれでもできる（スプレッドシートと同じ考え方）
+        
         canChange ? h('button', { class: 'linkish edit-song', style: 'color:var(--teal)', onclick: function () { openAdminSongEdit(s, false); } }, '編集（パート・曲名）') : null),
       isAdmin() ? songTtBar(s, info) : null);
   }
 
-  /** タイムテーブルの何行目にこの曲があるか（なければ -1） */
+   
   function ttIndex(s) {
     var key = s.title + (s.artist ? ' / ' + s.artist : '');
     return (S.timetable || []).findIndex(function (r) { return r.songId ? r.songId === s.id : String(r.title || '').trim() === key; });
@@ -690,14 +690,14 @@
       i >= 0 ? h('button', { class: 'linkish', onclick: function () { ttRemove(i, s.title); } }, '当日から外す')
              : h('button', { class: 'btn small', onclick: function () { ttAdd(s, info); } }, '＋ 当日に入れる'));
   }
-  /** 当日やる曲を選んで確定 → タイムテーブルを全員に公開。確定中は曲を出せない */
+   
   function openFixTimetable() {
     var songs = (S.songs || []).slice();
     var inTt = function (x) { return ttIndex(x) >= 0; };
     var hasTt = songs.some(inTt);
     var pick = {};
     songs.forEach(function (x) { pick[x.id] = hasTt ? inTt(x) : songInfo(x).ok; });
-    // 並びは、いまのタイムテーブルの順 → 成立した曲 → そのほか
+    
     songs.sort(function (a, b) {
       var ia = ttIndex(a), ib = ttIndex(b);
       if (ia >= 0 || ib >= 0) return (ia < 0 ? 1e9 : ia) - (ib < 0 ? 1e9 : ib);
@@ -760,9 +760,9 @@
        } }, '外す')]);
   }
 
-  /** 名前を選んで（なければ書いて）パートに入る */
+   
   function joinPart(s, p, more) {
-    // more＝もう人がいるパートに2人目として入る（ツインボーカルなど。入れ替わりではない）
+    
     pickName(more ? s.title + ' の ' + p + ' にもう1人入る' : s.title + ' の ' + p + ' に入る', '入る', function (name, done) {
       var m = S.members.find(function (x) { return x.name === name; });
       if (m && s.entries[p].indexOf(m.id) >= 0) { done(name + ' さんはもう入っています'); return; }
@@ -771,7 +771,7 @@
       }).catch(function (e) { done(errMsg(e)); });
     });
   }
-  /** パートから外す（誰でもできる） */
+   
   function leavePart(s, p, id) {
     var name = nameOf(id);
     modal(name + ' さんを外しますか？', [h('div', null, s.title + ' の ' + p + ' から ' + name + ' さんを外します。')],
@@ -798,7 +798,7 @@
   }
 
   function openAddSong() {
-    var sel = []; // パートは何も選んでいない状態から
+    var sel = []; 
 
     var err = h('div');
     var who = nameInput();
@@ -816,7 +816,7 @@
           sel = on ? sel.filter(function (x) { return x !== p; }) : sel.concat([p]); drawParts();
         } }, p));
       });
-      // 入るパートは、使うパートの中から何個でも選べる
+      
       joins = joins.filter(function (p) { return sel.indexOf(p) >= 0; });
       joinBox.textContent = '';
       S.parts.filter(function (p) { return sel.indexOf(p) >= 0; }).forEach(function (p) {
@@ -838,7 +838,7 @@
          if (!sel.length) { showErr(err, '使うパートを1つ以上選んでください'); return; }
          if (!String(title.value).trim()) { showErr(err, '曲名を入れてください'); return; }
          var name;
-         who.ensure().then(function (n) { // はじめての人は、ここで名簿に登録される
+         who.ensure().then(function (n) { 
            name = n;
            return api('addSong', { name: name, title: title.value, artist: artist.value, parts: sel, note: note.value, joinParts: joins });
          }).then(function (r) { S = r.state; rememberName(name); closeModal(); ui.songFilter = 'all'; render(); toast('曲を出しました'); })
@@ -847,7 +847,7 @@
     setTimeout(function () { (who.value() ? title : who.focusEl).focus(); }, 50);
   }
 
-  /* ---------- 日程 ---------- */
+   
   function viewDates() {
     var out = [];
     var ranked = rankedDates();
@@ -927,7 +927,7 @@
         open ? h('div', { class: 'whos' }, groups) : null));
   }
 
-  /** 候補日を開催日に決める（null で取り消す）。決まると当日タブが開けるようになる */
+   
   function decideDate(d) {
     var title = d ? dateText(d) + ' に決定しますか？' : '日程の決定を取り消しますか？';
     var body = d ? '開催日をこの日にして、候補日の受付と回答を締め切ります。' + (d.label ? '開始時刻も ' + d.label.replace(/〜.*$/, '') + ' にします。' : '') + '当日タブが開けるようになります。'
@@ -967,23 +967,23 @@
        } }, '出す')]);
   }
 
-  /* ---------- 当日（タイムテーブル・進行） ---------- */
+   
   var ADMIN_STORE = 'sessionPortal.admin.v1' + NS;
-  try { localStorage.removeItem(ADMIN_STORE); } catch (e) {} // 前の「管理者の番号」方式の保存は使わない
-  /** 読み込み時に渡す情報（管理者のときだけ、管理者の確認に使う） */
-  // ログインはない。演者かどうかは「あなたは演者ですか？」で選び、その端末に覚えておく。
-  // me は「いつもの名前」（曲を出したりパートに入ったりするときに、最初から選ばれている名前）。
+  try { localStorage.removeItem(ADMIN_STORE); } catch (e) {} 
+   
+  
+  
   var PERF_STORE = 'sessionPortal.perf.v1' + NS, ADMIN_AUTH_STORE = 'sessionPortal.adminAuth.v1' + NS;
   var perfMode = (function () { try { return localStorage.getItem(PERF_STORE) === '1'; } catch (e) { return false; } })();
   var adminAuth = (function () { try { return JSON.parse(localStorage.getItem(ADMIN_AUTH_STORE) || 'null'); } catch (e) { return null; } })();
-  // 前の版は端末に番号を保存していた。トークンでないものは捨てて、番号を端末に残さない
+  
   if (adminAuth && (!adminAuth.token || 'pin' in adminAuth)) { adminAuth = null; try { localStorage.removeItem(ADMIN_AUTH_STORE); } catch (e) {} }
   function setPerf(v) { perfMode = !!v; try { v ? localStorage.setItem(PERF_STORE, '1') : localStorage.removeItem(PERF_STORE); } catch (e) {} }
   function setAdminAuth(v) { adminAuth = v; try { v ? localStorage.setItem(ADMIN_AUTH_STORE, JSON.stringify(v)) : localStorage.removeItem(ADMIN_AUTH_STORE); } catch (e) {} }
   function viewer() { return { auth: adminAuth || null }; }
-  /** 画面の隅の「管理者」から番号を入れて入っているか */
+   
   function isAdmin() { return !!adminAuth; }
-  var clockOffset = 0; // サーバーの時計 − この端末の時計
+  var clockOffset = 0; 
   function syncClock(iso) { var t = Date.parse(iso); if (!isNaN(t)) clockOffset = t - Date.now(); }
   function nowMs() { return Date.now() + clockOffset; }
   function jst(date, hm) {
@@ -1042,7 +1042,7 @@
     var I = S.live && S.live.info;
     return !!I && !!(I.flow.length || I.venue || I.fee || I.requests.length || I.rules.length || I.notes.length || I.audienceFlow.length || I.audienceFee);
   }
-  /** 当日タブを開けるか：開催日が決まっている（settings の eventDate か日程の投票）か、管理者 */
+   
   function liveOpen() { return !!(S && S.live && (S.live.eventDate || isAdmin())); }
   function viewLive() {
     if (!liveOpen()) {
@@ -1081,11 +1081,11 @@
     flow.forEach(function (f, i) { var t = f.time ? jst(L.eventDate, f.time) : null; if (t !== null && now >= t) cur = i; });
     return flow.map(function (f, i) { return cur < 0 ? '' : i < cur ? 'done' : i === cur ? 'now' : ''; });
   }
-  /** 演者向けを出すか：演者メニューを出しているか（管理者は切り替えて確かめられる） */
+   
   function infoForPerformer() {
     if (ui.audience) return false;
     if (isAdmin() && ui.infoAs) return ui.infoAs === 'perf';
-    return true;   // 演者メニューを出していれば演者向け
+    return true;   
   }
   function viewInfo() {
     var I = S.live.info, L = S.live, out = [], perf = infoForPerformer();
@@ -1104,7 +1104,7 @@
       out.push(h('div', { class: 'card muted small' }, '案内はまだありません。' + (isAdmin() ? '「編集」から書けます' : '')));
     } else {
       var tiles = [];
-      // 場所はホーム上の「次のセッション」に出すので、開催日が決まっていないときだけここに出す
+      
       if (I.venue && !L.eventDate) tiles.push(h('div', { class: 'info-tile' }, h('div', { class: 'ic' }, '📍'), h('div', { class: 'k' }, '場所'),
         I.venueUrl ? h('a', { class: 'v', href: I.venueUrl, target: '_blank', rel: 'noopener' }, I.venue + ' ›') : h('div', { class: 'v' }, I.venue)));
       if (fee) tiles.push(h('div', { class: 'info-tile' }, h('div', { class: 'ic' }, '💰'), h('div', { class: 'k' }, perf ? '参加費' : '観覧料'), h('div', { class: 'v' }, fee)));
@@ -1127,7 +1127,7 @@
     return out;
   }
 
-  /* ---------- ホーム ---------- */
+   
   function dayLabel(date) { var x = ymd(date); return x.m + '/' + x.d + '（' + WD[x.wd] + '）'; }
   function daysUntil(date) { var t = Date.parse(todayJst() + 'T00:00:00Z'), d = Date.parse(date + 'T00:00:00Z'); return Math.round((d - t) / 86400000); }
   function homeHero() {
@@ -1167,7 +1167,7 @@
       h('button', { onclick: function () { ui.tab = 'songs'; ui.songFilter = 'all'; ui.songName = my.id; render(); window.scrollTo(0, 0); } }, h('b', null, mine.length + '曲'), h('span', null, my.name + ' さんの参加（成立 ' + ok + '）')),
       S.settings.showDates ? h('button', { class: un ? 'warn' : '', onclick: function () { ui.tab = 'dates'; render(); window.scrollTo(0, 0); } }, h('b', null, un ? un + '件' : 'OK'), h('span', null, un ? '日程の未回答' : '日程は回答済み')) : null);
   }
-  /** URLだけリンクにして、ほかは文字のまま入れる */
+   
   function linkify(text) {
     var out = [], re = /https?:\/\/[^\s<>"'）)]+/g, last = 0, m;
     while ((m = re.exec(text))) {
@@ -1391,20 +1391,20 @@
     });
   }
 
-  /** タイムテーブルの曲の数（撤収・休憩など、演奏のない行は数えない） */
+   
   function ttSongCount() { return (S.timetable || []).filter(function (r) { return !isPlain(r); }).length; }
 
   function openAdminMenu() {
     var tl = S.live.eventDate ? timeline() : null;
     var L = S.live, I = L.info || {}, tn = ttSongCount(), hasTt = (S.timetable || []).length > 0;
-    // 1行のボタン（左に絵文字、右に「›」。下に今の状態）
+    
     var b = function (icon, label, sub, fn, danger) {
       return h('button', { class: 'adm-row' + (danger ? ' danger' : ''), onclick: fn },
         h('span', { class: 'ic' }, icon),
         h('span', { class: 'tx' }, h('b', null, label), sub ? h('small', null, sub) : null),
         h('span', { class: 'go' }, '›'));
     };
-    // まとまり（見出し＋ひとこと説明＋ボタン）
+    
     var group = function (title, note, rows) {
       rows = rows.filter(Boolean);
       return h('div', { class: 'adm-group' }, h('div', { class: 'adm-h' }, title, note ? h('small', null, note) : null), rows);
@@ -1414,7 +1414,7 @@
       adminAuth && adminAuth.weak ? h('div', { class: 'day-banner', style: 'display:flex;gap:8px;align-items:center' },
         h('span', { class: 'grow' }, '管理者の番号が短め（6桁未満）です。6桁以上に変えると、番号を当てられにくくなります'),
         h('button', { class: 'btn small', onclick: openAdminPinChange }, '変える')) : null,
-      // いまの状態（ひと目でわかるように）
+      
       h('div', { class: 'adm-status' },
         h('div', null, h('span', null, '次回'), h('b', null, when + (I.venue ? '・' + I.venue : ''))),
         h('div', null, h('span', null, 'タイムテーブル'), h('b', null, !hasTt ? 'まだ空です' : (L.ttFixed ? '確定・公開中' : '下書き（管理者だけに見える）') + '・' + tn + '曲')),
@@ -1461,7 +1461,7 @@
     ], [h('button', { class: 'btn ghost', onclick: closeModal }, '閉じる')]);
   }
 
-  /* ---------- タイムテーブルを画像にする（LINEに貼る用） ---------- */
+   
   function cssVar(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
   function exportTimetableImage() {
     var tl = timeline(), L = S.live, I = L.info || {};
@@ -1481,7 +1481,7 @@
       return { x: x, t: t, w: w, h: 26 + t.length * 44 + w.length * 36 + 22 };
     });
     var head = 230, foot = 90, bandH = 62;
-    // 演者向けで保存したときは、受付係の帯も入れる（お客さん向けには入れない）
+    
     var rcpAt = {};
     if (infoForPerformer()) receptionPlan(tl.rows.map(function (x) { return x.r; }), L.reception).forEach(function (b) { rcpAt[b.from] = b; });
     cv.width = W; cv.height = head + items.reduce(function (a, b) { return a + b.h; }, 0) + Object.keys(rcpAt).length * bandH + foot;
@@ -1492,7 +1492,7 @@
     ctx.font = '700 32px ' + font;
     var sub = (L.eventDate ? dayLabel(L.eventDate) : '') + (L.startTime ? '  ' + L.startTime + '〜' + (L.endTime || '') : '') + (I.venue ? '  ＠' + I.venue : '');
     ctx.fillText(sub, pad, 130);
-    // 曲の数は、撤収・休憩など演奏のない行を数えない（当日タブの「全〇曲」と同じ）
+    
     var songN = items.filter(function (it) { return !isPlain(it.x.r); }).length;
     ctx.font = '400 24px ' + font; ctx.globalAlpha = .8; ctx.fillText('タイムテーブル（全' + songN + '曲・時刻は予定）', pad, 178); ctx.globalAlpha = 1;
     var y = head, no = 0;
@@ -1552,11 +1552,11 @@
        } }, '保存')]);
   }
 
-  /* ---------- 受付係：ドラマーが変わるたびに2人ずつ交代（演者向けにだけ出す） ---------- */
-  // ・ドラマーのまとまり（中休みなどは前のまとまりに含める）ごとに2人
-  // ・基本はドラマー。ただし自分が叩くまとまりと、その直前・直後のまとまりには入れない
-  // ・そのまとまりで演奏する人、次のまとまりの1曲目に出る人（スタンバイ）も入れない
-  // ・ドラマーで足りないところは、出番の少ない人から
+   
+  
+  
+  
+  
   function rcpNames(r) {
     var out = [];
     players(r).forEach(function (x) {
@@ -1565,7 +1565,7 @@
     return out;
   }
   function rcpKey(r) { return String((r && r.title) || '').trim(); }
-  // fixed = { まとまりの1曲目の曲名: [名前, 名前] }（管理者が手で決めたもの）。決めていないまとまりだけ自動で組む
+  
   function receptionPlan(T, fixed) {
     T = T || []; fixed = fixed || {};
     var songIdx = []; T.forEach(function (r, i) { if (!isPlain(r)) songIdx.push(i); });
@@ -1575,7 +1575,7 @@
       var r = T[i], b = blocks[blocks.length - 1];
       if (isPlain(r)) { if (b) b.to = i; continue; }
       var k = drumKey(r);
-      // 打ち込みはドラムの交代と考えない（前の区切りに入れる。最初が打ち込みのときだけ区切りを始める）
+      
       if (b && (b.key === k || k === '打ち込み')) { b.to = i; b.songs.push(i); }
       else if (b && b.key === '打ち込み' && b.songs.every(function (j) { return drumKey(T[j]) === '打ち込み'; })) { b.key = k; b.to = i; b.songs.push(i); }
       else blocks.push({ key: k, from: i, to: i, songs: [i] });
@@ -1594,7 +1594,7 @@
       if (busy[j][n]) return false;
       return !(drumAt[n] || []).some(function (d) { return Math.abs(d - j) <= 1; });
     };
-    // 手で決めたまとまり。そこに入った人は、ほかでは使わない（1人1回）
+    
     var used = {};
     var pick = blocks.map(function (b) {
       var f = fixed[rcpKey(T[b.from])];
@@ -1602,13 +1602,13 @@
       var c = f.filter(function (n) { return n; }); c.forEach(function (n) { used[n] = 1; });
       return { names: f.slice(0, 2), manual: true };
     });
-    // 残りのまとまりに、ドラマーを1人1回まで、なるべく多く入れる（全部ためして一番よいもの）
+    
     var auto = []; blocks.forEach(function (_, j) { if (!pick[j]) auto.push(j); });
     var dr = drummers.filter(function (n) { return !used[n]; });
     var best = { n: -1, a: {} }, cur = {};
     (function dfs(x, cnt) {
       if (x === dr.length) {
-        var sc = cnt * 100 + auto.filter(function (j) { return (cur[j] || []).length; }).length; // ドラマーを多く、なるべく別々の時間に
+        var sc = cnt * 100 + auto.filter(function (j) { return (cur[j] || []).length; }).length; 
         if (sc > best.n) best = { n: sc, a: JSON.parse(JSON.stringify(cur)) };
         return;
       }
@@ -1617,7 +1617,7 @@
       dfs(x + 1, cnt);
     })(0, 0);
     auto.forEach(function (j) { pick[j] = { names: (best.a[j] || []).slice(), manual: false }; pick[j].names.forEach(function (n) { used[n] = 1; }); });
-    // 足りないところは、ドラマー以外で出番の少ない人から（1人1回）。空いている人が少ない時間から先に決める
+    
     var nFree = function (j) { return order.filter(function (n) { return !used[n] && free(n, j); }).length; };
     auto.slice().sort(function (a, b) { return nFree(a) - nFree(b) || a - b; }).forEach(function (j) {
       var c = pick[j].names;
@@ -1633,7 +1633,7 @@
         busy: busy[j], drumAt: drumAt, j: j };
     });
   }
-  // その人がそのまとまりで受付をすると困る理由（なければ ''）
+  
   function rcpProblem(b, n) {
     if (!n) return '';
     if (b.busy[n]) return 'この時間に出番（かスタンバイ）があります';
@@ -1641,8 +1641,8 @@
     return '';
   }
 
-  /* ---------- 曲順：ドラマーごとにまとめる ---------- */
-  // ドラムの欄から「だれが叩くか」を出す。打ち込み・ドラムなし・曲でない行（撤収など）も1つのまとまりとして扱う
+   
+  
   function ttHasParts(r) { return Object.keys(r.parts || {}).some(function (k) { return String(r.parts[k] || '').trim(); }); }
   function drumKey(r) {
     var v = String((r.parts || {}).Dr || '').trim();
@@ -1651,7 +1651,7 @@
     if (!v || /^[×✕xX\-ー－なし]+$/.test(v)) return 'ドラムなし';
     return v;
   }
-  // その曲で、だれがどのパートを弾くか（ボーカルは数えない）
+  
   function ttPeople(r) {
     var m = {};
     Object.keys(r.parts || {}).forEach(function (p) {
@@ -1662,16 +1662,14 @@
     });
     return m;
   }
-  // 続けて出る人が、楽器を持ち替える数（少ないほど転換が楽）
+  
   function ttSwitches(a, b) {
     var pa = ttPeople(a), pb = ttPeople(b), n = 0;
     Object.keys(pa).forEach(function (x) { if (pb[x] && Object.keys(pa[x]).sort().join() !== Object.keys(pb[x]).sort().join()) n++; });
     return n;
   }
-  /**
-   * ドラマーごとにまとめた順番を返す。1曲目と、最後の「撤収」などはそのまま。
-   * まとまりの順番は、いまの並びで先に出てくる順。まとまりの中は、持ち替えが少なくなるように並べる
-   */
+  
+
   function groupByDrummer(T, order) {
     var tail = [];
     var body = order.slice();
@@ -1692,7 +1690,7 @@
     });
     return out.concat(tail);
   }
-  // いまの並びを、同じドラマーが続く「まとまり」に区切る → [{key, from, to}]
+  
   function drumRuns(T, order) {
     var runs = [];
     order.forEach(function (i, pos) {
@@ -1763,7 +1761,7 @@
     }
     function moveRun(runs, ri, d) {
       var a = runs[ri], b = runs[ri + d]; if (!b) return;
-      var x = d < 0 ? b : a, y = d < 0 ? a : b; // x が前、y が後ろ
+      var x = d < 0 ? b : a, y = d < 0 ? a : b; 
       order = order.slice(0, x.from).concat(order.slice(y.from, y.to + 1), order.slice(x.from, x.to + 1), order.slice(y.to + 1));
       draw();
     }
@@ -1847,7 +1845,7 @@
 
   function openAdminSongEdit(s, asAdmin) {
     if (asAdmin === undefined) asAdmin = !myself();
-    var canDelete = !!me || !!isAdmin(); // ログインしていれば誰でも消せる
+    var canDelete = !!me || !!isAdmin(); 
     var err = h('div');
     var title = h('input', { type: 'text', maxlength: 60, value: s.title });
     var artist = h('input', { type: 'text', maxlength: 40, value: s.artist });
@@ -1884,7 +1882,7 @@
              .then(function (r) { S = r.state; closeModal(); render(); toast('保存しました'); })
              .catch(function (e) { showErr(err, e); });
          };
-         // 人が入っているパートを外すときは、だれが外れるかを見せて確かめる
+         
          var gone = s.parts.filter(function (p) { return sel.indexOf(p) < 0 && (s.entries[p] || []).length; });
          if (!gone.length) { save(); return; }
          var who = gone.map(function (p) { return p + '（' + s.entries[p].map(nameOf).join('・') + '）'; }).join('、');
@@ -1922,7 +1920,7 @@
 
   }
 
-  /* ---------- LINE用まとめ ---------- */
+   
   function openShare() {
     var lines = ['【' + S.settings.groupName + '】いまの状況'];
     var rows = sortedSongs();
@@ -1964,10 +1962,10 @@
        } }, 'コピー')]);
   }
 
-  /* ---------- 演者モード・名前・管理者 ---------- */
-  function needLogin(fn) { fn(); }   // ログインはない（演者メニューが出ていれば誰でも操作できる）
+   
+  function needLogin(fn) { fn(); }   
 
-  /** 「あなたは演者ですか？」 */
+   
   function openPerfAsk() {
     modal('あなたは演者ですか？', [h('div', { style: 'font-size:14.5px;line-height:1.7' },
       '演者の方は「はい」を押すと、曲を出したりパートに入ったりできるメニューと、演者向けの案内（集合時刻・お願いなど）が表示されます。',
@@ -1976,7 +1974,7 @@
        h('button', { class: 'btn', onclick: function () { setPerf(true); closeModal(); render(); toast('演者メニューを表示しました'); } }, 'はい、演者です')]);
   }
 
-  /** 右上のメニュー（演者モードのとき） */
+   
   function openPerfMenu() {
     var my = myself();
     modal(null, [
@@ -1994,11 +1992,9 @@
        h('button', { class: 'btn', onclick: closeModal }, '閉じる')]);
   }
 
-  /** 名前を選ぶ欄：リストから選ぶ。なければ「リストにない」で自由に書ける */
-  /**
-   * 名前の選び方：名簿から選ぶ。はじめての人は「メンバー登録」（名前と、担当できる楽器）。
-   * ensure() で、はじめての人なら名簿に登録してから名前を返す
-   */
+   
+  
+
   function nameInput() {
     var NEW = '__new__';
     var sel = h('select', { class: 'who-select' }, h('option', { value: '' }, '名前を選ぶ'),
@@ -2030,7 +2026,7 @@
       focusEl: sel,
       isNew: isNew,
       value: function () { return isNew() ? txt.value.trim() : sel.value; },
-      /** はじめての人なら名簿に登録してから、名前を返す */
+       
       ensure: function () {
         var name = isNew() ? txt.value.trim() : sel.value;
         if (!name) return Promise.reject(new Error(isNew() ? 'メンバー登録の名前を書いてください' : '名前を選ぶか、「はじめての方」から登録してください'));
@@ -2053,7 +2049,7 @@
     if (m) saveMe({ id: m.id });
   }
 
-  /** 画面の隅の「管理者」：管理者の暗証番号で入る */
+   
   function openAdminLogin() {
     if (isAdmin()) { openAdminMenu(); return; }
     var err = h('div');
@@ -2094,7 +2090,7 @@
        } }, '変える')]);
   }
 
-  /** メンバーの追加・編集（誰でも） */
+   
   function openProfile(m) {
     var isNew = !m;
     var err = h('div');
@@ -2129,7 +2125,7 @@
        } }, isNew ? '追加' : '保存')]);
   }
 
-  /* ---------- モーダル ---------- */
+   
   function field(label, input, hint) {
     return h('div', { class: 'field' }, h('div', { class: 'lbl' }, label), input, hint ? h('div', { class: 'hint' }, hint) : null);
   }
@@ -2146,8 +2142,8 @@
     refresh();
   }
 
-  /* ---------- 起動 ---------- */
-  var SNAP = 'sessionPortal.snap.v1' + NS;   // 最後に読めた観覧者向けの内容（つながらないときに出す）
+   
+  var SNAP = 'sessionPortal.snap.v1' + NS;   
   var offline = false, retryTimer = null;
   function refresh(first) {
     return api('getState', viewer()).then(function (st) {
@@ -2160,7 +2156,7 @@
       if (first === true) ui.tab = liveOpen() && st.live.eventDate && timeline().state === 'live' ? 'live' : 'home';
       render();
     }).catch(function (e) {
-      // 混み合ってつながらないときは、前に読めた内容を出して、少しあとに自動で読み直す
+      
       var snap = null;
       try { snap = JSON.parse(localStorage.getItem(SNAP) || 'null'); } catch (x) {}
       clearTimeout(retryTimer);
@@ -2180,11 +2176,11 @@
     google.script.url.getLocation(function (loc) {
       boot();
     });
-  } catch (e) { /* 取れなければ普通に起動 */ }
+  } catch (e) {   }
   setTimeout(boot, 1500);
 
-  // 当日タブを開いている間は、15秒ごとに表示を進める（時刻から画面で計算するので通信しない）。
-  // 管理者が手で進めた分を拾うための読み直しは、管理者15秒・演者30秒・観覧者60秒ごと（人が多いので少しずつずらす）
+  
+  
   var lastLive = Date.now();
   setInterval(function () {
     if (!S || ui.tab !== 'live' || document.hidden) return;
