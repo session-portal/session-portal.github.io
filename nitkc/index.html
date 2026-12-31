@@ -309,6 +309,7 @@
   .adminbar button:disabled { opacity: .4; }
   main.has-admin { padding-bottom: calc(205px + env(safe-area-inset-bottom)); }
 </style>
+<meta name="version" content="ab645b4">
 </head>
 <body>
 <div id="busy"></div>
@@ -1705,6 +1706,8 @@
     return out;
   }
   function rcpKey(r) { return String((r && r.title) || '').trim(); }
+  var RCP_JOIN = '+';   // 受付の設定で「この交代では受付を変えない（前の枠に含める）」の印
+  function isJoin(f) { return Array.isArray(f) && f[0] === RCP_JOIN; }
   // fixed = { まとまりの1曲目の曲名: [名前, 名前] }（管理者が手で決めたもの）。決めていないまとまりだけ自動で組む
   function receptionPlan(T, fixed) {
     T = T || []; fixed = fixed || {};
@@ -1716,14 +1719,20 @@
       if (isPlain(r)) { if (b) b.to = i; continue; }
       var k = drumKey(r);
       // 打ち込みはドラムの交代と考えない（前の区切りに入れる。最初が打ち込みのときだけ区切りを始める）
-      if (b && (b.key === k || k === '打ち込み')) { b.to = i; b.songs.push(i); }
-      else if (b && b.key === '打ち込み' && b.songs.every(function (j) { return drumKey(T[j]) === '打ち込み'; })) { b.key = k; b.to = i; b.songs.push(i); }
-      else blocks.push({ key: k, from: i, to: i, songs: [i] });
+      if (b && (b.last === k || k === '打ち込み')) { b.to = i; b.songs.push(i); }
+      // 管理者が「ここでは受付を交代しない」にしたドラマーの交代は、前の区切りに含める（続く同じドラマーの曲も）
+      else if (b && isJoin(fixed[rcpKey(r)])) { b.to = i; b.songs.push(i); b.joined.push({ from: i, key: k }); b.last = k; }
+      else if (b && b.key === '打ち込み' && b.songs.every(function (j) { return drumKey(T[j]) === '打ち込み'; })) { b.key = b.last = k; b.to = i; b.songs.push(i); }
+      else blocks.push({ key: k, last: k, from: i, to: i, songs: [i], joined: [] });
     }
     var isDrumKey = function (k) { return k !== '打ち込み' && k !== 'ドラムなし' && k !== 'その他'; };
     var order = [], songCount = {};
     songIdx.forEach(function (i) { rcpNames(T[i]).forEach(function (n) { if (order.indexOf(n) < 0) order.push(n); songCount[n] = (songCount[n] || 0) + 1; }); });
-    var drumAt = {}; blocks.forEach(function (b, j) { if (isDrumKey(b.key)) (drumAt[b.key] = drumAt[b.key] || []).push(j); });
+    // その区切りで叩く人（まとめた交代のドラマーも含む）
+    var drumAt = {}; blocks.forEach(function (b, j) {
+      var ks = {}; b.songs.forEach(function (i) { var k = drumKey(T[i]); if (isDrumKey(k)) ks[k] = 1; });
+      Object.keys(ks).forEach(function (k) { (drumAt[k] = drumAt[k] || []).push(j); });
+    });
     var drummers = order.filter(function (n) { return drumAt[n]; });
     var busy = blocks.map(function (b, j) {
       var set = {}; b.songs.forEach(function (i) { rcpNames(T[i]).forEach(function (n) { set[n] = 1; }); });
@@ -1738,7 +1747,7 @@
     var used = {};
     var pick = blocks.map(function (b) {
       var f = fixed[rcpKey(T[b.from])];
-      if (!f) return null;
+      if (!f || isJoin(f)) return null;
       var c = f.filter(function (n) { return n; }); c.forEach(function (n) { used[n] = 1; });
       return { names: f.slice(0, 2), manual: true };
     });
@@ -1770,7 +1779,7 @@
     });
     return blocks.map(function (b, j) {
       return { from: b.from, to: b.to, key: b.key, names: pick[j].names.filter(function (n) { return n; }), manual: pick[j].manual,
-        busy: busy[j], drumAt: drumAt, j: j };
+        busy: busy[j], drumAt: drumAt, j: j, joined: b.joined };
     });
   }
   // その人がそのまとまりで受付をすると困る理由（なければ ''）
@@ -1851,7 +1860,7 @@
     T.forEach(function (r) { if (!isPlain(r)) rcpNames(r).forEach(function (n) { if (people.indexOf(n) < 0) people.push(n); }); });
     (S.members || []).forEach(function (m) { if (people.indexOf(m.name) < 0) people.push(m.name); });
     var err = h('div'), listEl = h('div');
-    var edit = {}; plan.forEach(function (b) { edit[rcpKey(T[b.from])] = b.manual ? b.names.slice() : null; });
+    var edit = {}; Object.keys(S.live.reception || {}).forEach(function (k) { edit[k] = S.live.reception[k]; });
     function draw() {
       var fixed = {}; Object.keys(edit).forEach(function (k) { if (edit[k]) fixed[k] = edit[k]; });
       var p2 = receptionPlan(T, fixed), cnt = {};
@@ -1873,7 +1882,14 @@
             h('b', null, (a.sched !== null ? hm(a.sched) + '〜' + hm(z.sched + z.dur) : '') + '　' + ({ '打ち込み': '🎛 打ち込み', 'ドラムなし': '🎸 ドラムなし' }[b.key] || '🥁 ' + b.key)),
             h('span', { class: 'muted small grow', style: 'text-align:right' }, b.manual ? '手動' : '自動'),
             b.manual ? h('button', { class: 'linkish small', onclick: function () { edit[k] = null; draw(); } }, '自動に戻す') : null),
+          (b.joined || []).map(function (x) {
+            var jk = rcpKey(T[x.from]), jr = tl.rows[x.from];
+            return h('div', { class: 'small muted row', style: 'gap:8px;align-items:center;margin:-2px 0 6px' },
+              h('span', { class: 'grow' }, '🥁 ' + x.key + (jr.sched !== null ? '（' + hm(jr.sched) + '〜）' : '') + 'も、この枠のまま'),
+              h('button', { class: 'linkish small', onclick: function () { edit[jk] = null; draw(); } }, 'ここで交代する'));
+          }),
           h('div', { class: 'row', style: 'gap:6px' }, sels),
+          b.j > 0 ? h('button', { class: 'linkish small', style: 'margin-top:4px', onclick: function () { edit[k] = [RCP_JOIN, '']; draw(); } }, '前の枠とまとめる（ここで交代しない）') : null,
           warns.length ? h('div', { class: 'small', style: 'color:var(--amber);margin-top:4px' }, '⚠ ' + warns.join(' / ')) : null));
       });
     }
