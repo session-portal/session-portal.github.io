@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Session F</title>
@@ -153,6 +153,8 @@
 
   .overlay { position: fixed; inset: 0; z-index: 40; background: rgba(15,20,40,.45); display: flex; align-items: flex-end; justify-content: center; }
   .sheet { position: relative; background: #fff; width: 100%; max-width: 560px; max-height: 90vh; overflow: hidden; display: flex; flex-direction: column; border-radius: 18px 18px 0 0; }
+  html.modal-open, html.modal-open body { overflow: hidden; overscroll-behavior: none; }
+  .overlay { overscroll-behavior: contain; }
   .sheet-body { overflow-y: auto; overflow-x: hidden; min-width: 0; padding: 18px 16px 4px; overscroll-behavior: contain; }
   .sheet-body > * { max-width: 100%; }
   .sheet > .actions { flex: none; margin: 0; padding: 10px 16px calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: #fff; }
@@ -289,7 +291,6 @@
 </style>
 <style>:root{--ink:#221a33;--navy:#2f2250;--teal:#7a4fd0;--teal-bg:#efe8fb;--tint:#f7f3fd;--hero1:#261b45;--hero2:#6b3fb5;--deco2:#5b3aa0}</style>
 <meta name="theme-color" content="#2f2250">
-<meta name="version" content="a206aef">
 </head>
 <body>
 <div id="busy"></div>
@@ -2124,8 +2125,10 @@
       [h('button', { class: 'btn', onclick: function () { var au = document.querySelector('.sheet audio'); if (au) au.pause(); closeModal(); } }, '閉じる')]);
     var show = function (url) {
       box.textContent = '';
-      box.appendChild(h('audio', { controls: true, src: url, style: 'width:100%' }));
-      var au = box.querySelector('audio'); if (au) au.play().catch(function () {});
+      var au = h('audio', { controls: true, src: url, style: 'width:100%' });
+      au.addEventListener('error', function () { box.textContent = '再生できません（音源の形式を読み込めません）'; });
+      box.appendChild(au);
+      au.play().catch(function () {});
     };
     if (audioCache[a.key]) { show(audioCache[a.key]); return; }
     api('getAudio', { code: perfCode, title: title, label: a.label || '' }).then(function (r) {
@@ -2409,10 +2412,16 @@
         h('button', { class: 'sheet-x', 'aria-label': '閉じる', title: '閉じる', onclick: closeModal }, '×'),
         h('div', { class: 'sheet-body' }, title ? h('h3', null, title) : null, body),
         h('div', { class: 'actions' }, actions)));
+    // 開いている間は後ろの画面をスクロールさせない（中身のスクロールだけ動く）
+    var stop = function (e) { var b = e.target.closest && e.target.closest('.sheet-body'); if (!b || b.scrollHeight <= b.clientHeight) e.preventDefault(); };
+    ov.addEventListener('touchmove', stop, { passive: false });
+    ov.addEventListener('wheel', stop, { passive: false });
+    document.documentElement.classList.add('modal-open');
     mount('modal-slot', ov);
   }
   function closeModal() {
     document.querySelectorAll('.sheet audio').forEach(function (a) { try { a.pause(); } catch (e) {} });
+    document.documentElement.classList.remove('modal-open');
     mount('modal-slot', null);
   }
   function showErr(box, e) { box.textContent = ''; box.appendChild(h('div', { class: 'err' }, typeof e === 'string' ? e : errMsg(e))); box.scrollIntoView({ block: 'nearest' }); }
