@@ -2100,7 +2100,7 @@
       }).catch(function (e) { showErr(err, e); });
     };
     code.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
-    modal('演者ページの番号', [err, field('番号', code, 'LINEグループで伝えている4桁の番号を入れてください。この端末では次から入れなくてOKです')],
+    modal('演者ページの番号', [err, field('番号', code)],
       [h('button', { class: 'btn ghost', onclick: closeModal }, 'やめる'), h('button', { class: 'btn', onclick: go }, '入る')]);
     setTimeout(function () { code.focus(); }, 50);
   }
