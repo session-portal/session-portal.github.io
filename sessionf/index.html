@@ -152,7 +152,13 @@
   nav.tabs .dot { position: absolute; top: 5px; left: 50%; margin-left: 9px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--red); color: #fff; font-size: 10.5px; line-height: 16px; }
 
   .overlay { position: fixed; inset: 0; z-index: 40; background: rgba(15,20,40,.45); display: flex; align-items: flex-end; justify-content: center; }
-  .sheet { background: #fff; width: 100%; max-width: 560px; max-height: 90vh; overflow: auto; border-radius: 18px 18px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); }
+  .sheet { position: relative; background: #fff; width: 100%; max-width: 560px; max-height: 90vh; overflow: hidden; display: flex; flex-direction: column; border-radius: 18px 18px 0 0; }
+  .sheet-body { overflow-y: auto; overflow-x: hidden; min-width: 0; padding: 18px 16px 4px; overscroll-behavior: contain; }
+  .sheet-body > * { max-width: 100%; }
+  .sheet > .actions { flex: none; margin: 0; padding: 10px 16px calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: #fff; }
+  .sheet > .actions:empty { display: none; }
+  .sheet-x { position: absolute; top: 8px; right: 8px; z-index: 1; width: 36px; height: 36px; border: 0; border-radius: 50%; background: rgba(0,0,0,.06); color: var(--ink, #222); font-size: 18px; line-height: 1; cursor: pointer; }
+  .sheet-body h3 { padding-right: 40px; }
   @media (min-width: 640px) { .overlay { align-items: center; } .sheet { border-radius: 18px; } }
   .sheet h3 { margin: 0 0 12px; font-size: 18px; }
   .field { margin-bottom: 14px; }
@@ -2396,11 +2402,18 @@
     return h('div', { class: 'field' }, h('div', { class: 'lbl' }, label), input, hint ? h('div', { class: 'hint' }, hint) : null);
   }
   function modal(title, body, actions) {
-    var ov = h('div', { class: 'overlay', onclick: function (e) { if (e.target === ov) closeModal(); } },
-      h('div', { class: 'sheet', role: 'dialog' }, title ? h('h3', null, title) : null, body, h('div', { class: 'actions' }, actions)));
+    // 外側を押しても閉じない（入力中・送信中に消えないように）。閉じるのはボタンか右上の ×
+    var ov = h('div', { class: 'overlay' },
+      h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true' },
+        h('button', { class: 'sheet-x', 'aria-label': '閉じる', title: '閉じる', onclick: closeModal }, '×'),
+        h('div', { class: 'sheet-body' }, title ? h('h3', null, title) : null, body),
+        h('div', { class: 'actions' }, actions)));
     mount('modal-slot', ov);
   }
-  function closeModal() { mount('modal-slot', null); }
+  function closeModal() {
+    document.querySelectorAll('.sheet audio').forEach(function (a) { try { a.pause(); } catch (e) {} });
+    mount('modal-slot', null);
+  }
   function showErr(box, e) { box.textContent = ''; box.appendChild(h('div', { class: 'err' }, typeof e === 'string' ? e : errMsg(e))); box.scrollIntoView({ block: 'nearest' }); }
   function fail(e) {
     var m = errMsg(e);
