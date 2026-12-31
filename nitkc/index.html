@@ -184,10 +184,8 @@
   .vol-i { flex: none; font-size: 13px; font-weight: 700; }
   .vol-b { flex: none; width: 44px; height: 40px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: 20px; font-weight: 800; color: var(--ink); cursor: pointer; }
   .vol-b:active { background: var(--teal-bg); }
-  .vol-bars { flex: 1; min-width: 0; display: flex; gap: 3px; align-items: flex-end; height: 22px; }
-  .vol-bars i { flex: 1; background: #e3e6ec; border-radius: 2px; height: 40%; }
-  .vol-bars i:nth-child(n+4) { height: 60%; } .vol-bars i:nth-child(n+7) { height: 80%; } .vol-bars i:nth-child(10) { height: 100%; }
-  .vol-bars i.on { background: var(--teal); }
+  .vol-meter { flex: 1; min-width: 0; height: 8px; border-radius: 999px; background: #e3e6ec; overflow: hidden; }
+  .vol-meter i { display: block; height: 100%; background: var(--teal); border-radius: 999px; transition: width .15s; }
   .vol-v { flex: none; width: 3.2em; text-align: right; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .up-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 6.5em; gap: 8px; align-items: center; padding: 3px 0; font-size: 12.5px; border-bottom: 1px dashed var(--line); }
   .up-f, .up-to { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -305,7 +303,6 @@
   .adminbar button:disabled { opacity: .4; }
   main.has-admin { padding-bottom: calc(205px + env(safe-area-inset-bottom)); }
 </style>
-<meta name="version" content="23d5e01">
 </head>
 <body>
 <div id="busy"></div>
@@ -2154,12 +2151,12 @@
     var gain = null, cur = null;
     // 音量はボタンで10%ずつ（スライダーはスマホで指が取られやすく、動いたか分かりにくいのでやめた）
     var volLbl = h('span', { class: 'vol-v' });
-    var bars = h('span', { class: 'vol-bars', 'aria-hidden': 'true' });
-    for (var bi = 1; bi <= 10; bi++) bars.appendChild(h('i'));
+    var fill = h('i');
+    var bars = h('span', { class: 'vol-meter', 'aria-hidden': 'true' }, fill);
     var setVol = function (v) {
       vol = Math.max(0, Math.min(1, Math.round(v * 10) / 10));
       volLbl.textContent = Math.round(vol * 100) + '%';
-      Array.prototype.forEach.call(bars.children, function (x, k) { x.className = k < Math.round(vol * 10) ? 'on' : ''; });
+      fill.style.width = Math.round(vol * 100) + '%';
       try { localStorage.setItem(VOL_STORE, String(vol)); } catch (e) {}
       if (gain) gain.gain.value = vol; else if (cur) cur.volume = vol;
     };
