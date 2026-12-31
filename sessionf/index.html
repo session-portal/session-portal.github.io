@@ -258,6 +258,7 @@
   .tt.now { border-color: var(--teal); box-shadow: inset 4px 0 0 var(--teal); background: var(--tint); }
   .tt.plain .ti { color: var(--muted); font-weight: 700; }
   .nowtag { font-size: 11px; font-weight: 800; color: #fff; background: var(--teal); border-radius: 5px; padding: 1px 6px; margin-right: 6px; vertical-align: 2px; }
+  .audio-btn { margin-top: 6px; border: 1px solid #c9b8f0; background: #f4efff; color: #5b3fb0; border-radius: 8px; padding: 4px 10px; font-size: 12.5px; font-weight: 700; }
   .ttmode { margin: 0 0 10px; padding: 10px; border-radius: 12px; background: #eef1f8; border: 1px solid #dfe4ef; }
   .ttmode .seg { padding: 0; }
   .ttmode .seg button { font-size: 12.5px; }
@@ -279,7 +280,7 @@
 </style>
 <style>:root{--ink:#221a33;--navy:#2f2250;--teal:#7a4fd0;--teal-bg:#efe8fb;--tint:#f7f3fd;--hero1:#261b45;--hero2:#6b3fb5;--deco2:#5b3aa0}</style>
 <meta name="theme-color" content="#2f2250">
-<meta name="version" content="efa965c">
+<meta name="version" content="2967250">
 </head>
 <body>
 <div id="busy"></div>
@@ -331,7 +332,7 @@
   function api(fn, arg, quiet) {
     if (arg && typeof arg === 'object') {
       arg = Object.assign({}, arg);
-      if (ADMIN_FNS.test(fn) || (adminAuth && /^(toggleEntry|editSong|deleteSong)$/.test(fn))) arg.auth = adminAuth; else if (fn !== 'getState' && fn !== 'getLive') delete arg.auth;
+      if (ADMIN_FNS.test(fn) || (adminAuth && /^(toggleEntry|editSong|deleteSong|getAudio)$/.test(fn))) arg.auth = adminAuth; else if (fn !== 'getState' && fn !== 'getLive') delete arg.auth;
     }
     var d = quiet ? 0 : 1;
     busy(d);
@@ -688,6 +689,7 @@
       h('div', { class: 'parts' }, parts),
       h('div', { class: 'foot' },
         h('span', null, '出した人：' + nameOf(s.proposerId)),
+        audioBtn(s.title + (s.artist ? ' / ' + s.artist : '')),
         s.note ? h('span', { class: 'tag' }, s.note) : null,
         canChange ? h('button', { class: 'linkish', onclick: function () { removeSong(s); } }, 'この曲を消す') : null,
         s.updatedBy ? h('span', null, '最終編集：' + nameOf(s.updatedBy)) : null,
@@ -1018,6 +1020,12 @@
   // 前の版は端末に番号を保存していた。トークンでないものは捨てて、番号を端末に残さない
   if (adminAuth && (!adminAuth.token || 'pin' in adminAuth)) { adminAuth = null; try { localStorage.removeItem(ADMIN_AUTH_STORE); } catch (e) {} }
   function setPerf(v) { perfMode = !!v; try { v ? localStorage.setItem(PERF_STORE, '1') : localStorage.removeItem(PERF_STORE); } catch (e) {} }
+  // 演者ページの番号（管理者が決めた4桁）。入れた番号はこの端末に覚えておき、ドラム音源を聞くときにサーバーへ送る
+  var PERF_CODE_STORE = 'sessionPortal.perfCode.v1' + NS;
+  var perfCode = (function () { try { return localStorage.getItem(PERF_CODE_STORE) || ''; } catch (e) { return ''; } })();
+  function setPerfCode(v) { perfCode = v || ''; try { v ? localStorage.setItem(PERF_CODE_STORE, v) : localStorage.removeItem(PERF_CODE_STORE); } catch (e) {} }
+  function normKey(t) { var v = String(t || ''); try { v = v.normalize('NFKC'); } catch (e) {} return v.replace(/[\u2018\u2019\u201b\u2032`´]/g, "'").replace(/[\s\/／・]/g, '').toLowerCase(); }
+  function audioFor(title) { var k = normKey(title); return ((S && S.live && S.live.audio) || []).find(function (a) { return a.key === k; }) || null; }
   function setAdminAuth(v) { adminAuth = v; try { v ? localStorage.setItem(ADMIN_AUTH_STORE, JSON.stringify(v)) : localStorage.removeItem(ADMIN_AUTH_STORE); } catch (e) {} }
   function viewer() { return { auth: adminAuth || null }; }
   /** 画面の隅の「管理者」から番号を入れて入っているか */
@@ -1434,6 +1442,7 @@
     var body = h('div', { class: 'grow' },
       h('div', { class: 'ti' }, x.status === 'now' ? h('span', { class: 'nowtag' }, 'いま') : x.status === 'done' ? h('span', { class: 'donetag' }, '終了') : null, r.title),
       plain ? null : h('div', { class: 'pps' }, players(r).map(function (y) { return ppChip(y, qv); })),
+      plain ? null : audioBtn(r.title),
       ttMode() === 'edit' && tl.state !== 'empty' ? h('div', { class: 'tt-acts' },
         h('button', { onclick: function () { openAdminTtEdit(x.i, r); } }, '✏️ 直す（曲名・メンバー・分数）')) : null,
       ttMode() === 'run' && tl.state !== 'empty' && x.status !== 'now' ? h('div', { class: 'tt-acts' },
@@ -1530,7 +1539,8 @@
         b('✏️', '曲名・メンバー・分数を直す', '当日タブを「編集」にして、直したい曲の「✏️ 直す」を押します', function () { closeModal(); ui.tab = 'live'; setTtMode('edit'); window.scrollTo(0, 0); }),
         b('🔀', '曲順を並べ替える', 'ドラマーごとにまとめることもできます', openReorder),
         b('🎫', '受付係を決める', 'ドラマーが変わるたびに2人。自動で組んだものを入れ替えられます', openReception),
-        b('🖼', 'タイムテーブルを画像で保存', 'LINEに貼る用。演者向けで保存すると受付係も入ります', function () { closeModal(); exportTimetableImage(); })
+        b('🖼', 'タイムテーブルを画像で保存', 'LINEに貼る用。演者向けで保存すると受付係も入ります', function () { closeModal(); exportTimetableImage(); }),
+        b('🥁', 'ドラム音源を入れる', ((L.audio || []).length ? (L.audio || []).length + '曲入っています' : 'まだありません') + '。演者ページの番号を入れた人だけが聞けます', openAudioAdmin)
       ]) : null,
 
       group('④ 本番の日', '当日の進行と、曲の募集', [
@@ -1545,6 +1555,7 @@
 
       group('⑥ 管理者の設定', null, [
         b('🔑', '管理者の暗証番号を変える', '6〜8桁。変えるとほかの端末のログインは切れます', openAdminPinChange),
+        b('🔢', '演者ページの番号', L.perfGate ? '演者ページに入るときに番号を聞きます' : 'いまは番号なし（だれでも入れます）', openPerfCodeChange),
         b('🚪', 'ログアウト', 'この端末で管理者をやめます。また使うときは暗証番号を入れます', adminLogoutNow)
       ]),
 
@@ -2071,7 +2082,102 @@
       '演者の方は「はい」を押すと、曲を出したりパートに入ったりできるメニューと、演者向けの案内（集合時刻・お願いなど）が表示されます。',
       h('br'), h('span', { class: 'muted small' }, 'この端末では次から自動で演者メニューになります（右上からいつでも戻せます）'))],
       [h('button', { class: 'btn ghost', onclick: closeModal }, 'いいえ（見るだけ）'),
-       h('button', { class: 'btn', onclick: function () { setPerf(true); closeModal(); render(); toast('演者メニューを表示しました'); } }, 'はい、演者です')]);
+       h('button', { class: 'btn', onclick: function () {
+         if (!(S.live && S.live.perfGate) || isAdmin()) { setPerf(true); closeModal(); render(); toast('演者メニューを表示しました'); return; }
+         openPerfCode();
+       } }, 'はい、演者です')]);
+  }
+  /** 演者ページの番号を入れる */
+  function openPerfCode() {
+    var err = h('div');
+    var code = h('input', { type: 'tel', inputmode: 'numeric', maxlength: 8, placeholder: '4桁の番号', autocomplete: 'off', class: 'perf-code' });
+    var go = function () {
+      var v = String(code.value).trim();
+      if (!v) { showErr(err, '番号を入れてください'); return; }
+      api('perfCheck', { code: v }).then(function () {
+        setPerfCode(v); setPerf(true); closeModal(); render(); toast('演者メニューを表示しました');
+      }).catch(function (e) { showErr(err, e); });
+    };
+    code.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
+    modal('演者ページの番号', [err, field('番号', code, 'LINEグループで伝えている4桁の番号を入れてください。この端末では次から入れなくてOKです')],
+      [h('button', { class: 'btn ghost', onclick: closeModal }, 'やめる'), h('button', { class: 'btn', onclick: go }, '入る')]);
+    setTimeout(function () { code.focus(); }, 50);
+  }
+
+  /** ドラム音源を聞く（演者ページの番号をサーバーで確かめてから、音を受け取る） */
+  var audioCache = {};
+  function openAudio(title) {
+    var a = audioFor(title);
+    if (!a) { toast('この曲のドラム音源はまだありません', true); return; }
+    var box = h('div', { class: 'muted', style: 'padding:14px 0;text-align:center' }, '読み込み中…（数MBあります）');
+    modal('🥁 ' + a.title, [box, h('div', { class: 'muted small' }, 'ドラムの打ち込み音源です。演者の練習用なので、ほかの人には渡さないでください')],
+      [h('button', { class: 'btn', onclick: function () { var au = document.querySelector('.sheet audio'); if (au) au.pause(); closeModal(); } }, '閉じる')]);
+    var show = function (url) {
+      box.textContent = '';
+      box.appendChild(h('audio', { controls: true, src: url, style: 'width:100%' }));
+      var au = box.querySelector('audio'); if (au) au.play().catch(function () {});
+    };
+    if (audioCache[a.key]) { show(audioCache[a.key]); return; }
+    api('getAudio', { code: perfCode, title: title }).then(function (r) {
+      var bin = atob(r.data), u8 = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      var url = URL.createObjectURL(new Blob([u8], { type: r.mime || 'audio/mp4' }));
+      audioCache[a.key] = url; show(url);
+    }).catch(function (e) { box.textContent = errMsg(e); });
+  }
+  function audioBtn(title) {
+    return infoForPerformer() && audioFor(title) ? h('button', { class: 'audio-btn', onclick: function (e) { e.stopPropagation(); openAudio(title); } }, '🥁 ドラム音源') : null;
+  }
+
+  /** ドラム音源を入れる（管理者） */
+  function openAudioAdmin() {
+    var err = h('div'), list = h('div');
+    var rows = (S.timetable || []).filter(function (r) { return !isPlain(r); });
+    function draw() {
+      list.textContent = '';
+      rows.slice().sort(function (x, y) { return (drumKey(y) === '打ち込み') - (drumKey(x) === '打ち込み'); }).forEach(function (r) {
+        var a = audioFor(r.title);
+        var file = h('input', { type: 'file', accept: 'audio/*,.m4a,.mp3,.wav', style: 'display:none', onchange: function () { if (file.files[0]) upload(r.title, file.files[0], status); } });
+        var status = h('span', { class: 'muted small' }, a ? '入っています（' + Math.round(a.size / 1e5) / 10 + 'MB）' : 'まだありません');
+        list.appendChild(h('div', { style: 'padding:9px 0;border-bottom:1px solid var(--line)' },
+          h('div', { style: 'font-weight:700;font-size:13.5px' }, r.title, drumKey(r) === '打ち込み' ? h('span', { class: 'muted small' }, '（打ち込み）') : null),
+          h('div', { class: 'row', style: 'gap:8px;align-items:center;margin-top:4px;flex-wrap:wrap' }, status,
+            h('button', { class: 'btn ghost small', onclick: function () { file.click(); } }, a ? '入れ替える' : '音源を選ぶ'),
+            a ? h('button', { class: 'btn ghost small', onclick: function () { openAudio(r.title); } }, '▶ 聞く') : null,
+            a ? h('button', { class: 'linkish small', style: 'color:var(--red)', onclick: function () {
+              api('adminDeleteAudio', { title: r.title }).then(function (res) { applyLive(res); draw(); toast('消しました'); }).catch(function (e) { showErr(err, e); });
+            } }, '消す') : null, file)));
+      });
+    }
+    function upload(title, f, status) {
+      var mime = f.type || (/\.m4a$/i.test(f.name) ? 'audio/mp4' : /\.mp3$/i.test(f.name) ? 'audio/mpeg' : /\.wav$/i.test(f.name) ? 'audio/wav' : '');
+      if (f.size > 25 * 1024 * 1024) { showErr(err, 'ファイルが大きすぎます（25MBまで）。m4a や mp3 にしてから入れてください'); return; }
+      var rd = new FileReader();
+      rd.onload = function () {
+        var b64 = String(rd.result).replace(/^data:[^,]*,/, ''), CH = 800000, total = Math.ceil(b64.length / CH) || 1;
+        var send = function (seq) {
+          status.textContent = '送っています… ' + Math.round(seq / total * 100) + '%';
+          return api('adminUploadAudio', { title: title, mime: mime, seq: seq, total: total, data: b64.slice(seq * CH, (seq + 1) * CH) }, true).then(function (res) {
+            if (seq < total - 1) return send(seq + 1);
+            applyLive(res); draw(); toast('ドラム音源を入れました');
+          });
+        };
+        send(0).catch(function (e) { status.textContent = '失敗しました'; showErr(err, e); });
+      };
+      rd.readAsDataURL(f);
+    }
+    draw();
+    modal('🥁 ドラム音源', [err, h('div', { class: 'muted small', style: 'margin-bottom:6px' }, '曲ごとに音源ファイル（m4a・mp3・wav、25MBまで）を入れると、演者ページの当日タブと曲タブに「🥁 ドラム音源」ボタンが出ます。聞けるのは演者ページの番号を入れた人と管理者だけです'), list],
+      [h('button', { class: 'btn', onclick: closeModal }, '閉じる')]);
+  }
+  function openPerfCodeChange() {
+    var err = h('div');
+    var code = h('input', { type: 'tel', inputmode: 'numeric', maxlength: 8, placeholder: '例：0103', autocomplete: 'off' });
+    modal('演者ページの番号', [err, field('新しい番号（4〜8桁）', code, 'いまは' + (S.live.perfGate ? '番号あり' : '番号なし（だれでも演者ページに入れます）') + '。空にして保存すると番号なしになります。変えたら LINE グループで伝えてください')],
+      [h('button', { class: 'btn ghost', onclick: closeModal }, 'やめる'), h('button', { class: 'btn', onclick: function () {
+        var v = String(code.value).trim();
+        api('adminSetPerfCode', { code: v }).then(function (r) { applyLive(r); if (v) setPerfCode(v); closeModal(); render(); toast(v ? '番号を変えました' : '番号なしにしました'); }).catch(function (e) { showErr(err, e); });
+      } }, '保存')]);
   }
 
   /** 右上のメニュー（演者モードのとき） */
@@ -2256,6 +2362,11 @@
       try { localStorage.setItem(SNAP, JSON.stringify(st)); } catch (e) {}
       if (me && !member(me.id)) saveMe(null);
       if (adminAuth && st.viewer && !st.viewer.admin) { setAdminAuth(null); toast('管理者のログインが切れたので、管理者メニューを閉じました', true); }
+      // 演者ページに番号があるのに、この端末に番号がない（または変わった）ときは、観覧者の表示に戻す
+      if (perfMode && st.live && st.live.perfGate && !adminAuth) {
+        if (!perfCode) { setPerf(false); if (first === true) setTimeout(function () { toast('演者ページは番号が必要になりました。右上の「演者の方」から入ってください'); }, 600); }
+        else if (first === true) api('perfCheck', { code: perfCode }, true).catch(function () { setPerfCode(''); setPerf(false); render(); toast('演者ページの番号が変わりました。右上の「演者の方」から入り直してください', true); });
+      }
       if (first === true) ui.tab = liveOpen() && st.live.eventDate && timeline().state === 'live' ? 'live' : 'home';
       render();
     }).catch(function (e) {
