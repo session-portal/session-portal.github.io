@@ -294,6 +294,7 @@
   .adminbar button:disabled { opacity: .4; }
   main.has-admin { padding-bottom: calc(205px + env(safe-area-inset-bottom)); }
 </style>
+<meta name="version" content="2182717">
 </head>
 <body>
 <div id="busy"></div>
@@ -2447,12 +2448,7 @@
         h('div', { class: 'sheet-body' }, title ? h('h3', null, title) : null, body),
         h('div', { class: 'actions' }, actions)));
     // 開いている間は後ろの画面をスクロールさせない（中身のスクロールだけ動く）
-    // つまみ・再生バー・入力欄などを指で動かすのは止めない（止めるとスライダーが動かなくなる）
-    var stop = function (e) {
-      var t = e.target; if (!t.closest) return;
-      if (t.closest('input, textarea, select, audio, video, [contenteditable]')) return;
-      var b = t.closest('.sheet-body'); if (!b || b.scrollHeight <= b.clientHeight) e.preventDefault();
-    };
+    var stop = function (e) { var b = e.target.closest && e.target.closest('.sheet-body'); if (!b || b.scrollHeight <= b.clientHeight) e.preventDefault(); };
     ov.addEventListener('touchmove', stop, { passive: false });
     ov.addEventListener('wheel', stop, { passive: false });
     stopAudio();
