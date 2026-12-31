@@ -296,7 +296,7 @@
 </style>
 <style>:root{--ink:#221a33;--navy:#2f2250;--teal:#7a4fd0;--teal-bg:#efe8fb;--tint:#f7f3fd;--hero1:#261b45;--hero2:#6b3fb5;--deco2:#5b3aa0}</style>
 <meta name="theme-color" content="#2f2250">
-<meta name="version" content="2182717">
+<meta name="version" content="0518077">
 </head>
 <body>
 <div id="busy"></div>
@@ -2450,7 +2450,12 @@
         h('div', { class: 'sheet-body' }, title ? h('h3', null, title) : null, body),
         h('div', { class: 'actions' }, actions)));
     // 開いている間は後ろの画面をスクロールさせない（中身のスクロールだけ動く）
-    var stop = function (e) { var b = e.target.closest && e.target.closest('.sheet-body'); if (!b || b.scrollHeight <= b.clientHeight) e.preventDefault(); };
+    // つまみ・再生バー・入力欄などを指で動かすのは止めない（止めるとスライダーが動かなくなる）
+    var stop = function (e) {
+      var t = e.target; if (!t.closest) return;
+      if (t.closest('input, textarea, select, audio, video, [contenteditable]')) return;
+      var b = t.closest('.sheet-body'); if (!b || b.scrollHeight <= b.clientHeight) e.preventDefault();
+    };
     ov.addEventListener('touchmove', stop, { passive: false });
     ov.addEventListener('wheel', stop, { passive: false });
     stopAudio();
