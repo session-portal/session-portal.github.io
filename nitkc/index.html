@@ -17,6 +17,9 @@
     --red: #d24b4b; --red-bg: #fde9e9; --bg: #f3f4f7; --card: #fff; --line: #e2e5ec; --muted: #6b7385;
   }
   * { box-sizing: border-box; }
+  /* ボタンを続けて押しても画面が拡大しないように（ダブルタップの拡大を止める。2本指の拡大はそのまま） */
+  html, button, a, input, select, label, [role="button"] { touch-action: manipulation; }
+  button { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--ink); }
   body { font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", Meiryo, sans-serif; -webkit-text-size-adjust: 100%; }
   button { font: inherit; color: inherit; cursor: pointer; }
