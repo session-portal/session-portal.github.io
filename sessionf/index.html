@@ -60,25 +60,26 @@
   .mpart .ttl { min-width: 0; word-break: break-word; }
   .mpart .ttl .wait { color: var(--muted); }
   .mpart .chip, .mpart > span:first-child { flex: none; }
-  .adm-status { background: var(--teal-bg); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; display: grid; gap: 4px; }
-  .adm-status > div { display: flex; gap: 10px; }
-  .adm-status span { flex: none; width: 92px; color: var(--muted); font-weight: 700; }
-  .adm-status b { min-width: 0; word-break: break-word; }
-  .adm-group { border: 1px solid var(--line); border-radius: 12px; margin-bottom: 12px; overflow: hidden; background: #fff; }
-  .adm-h { padding: 9px 12px; font-size: 13px; font-weight: 800; background: #f6f7fa; border-bottom: 1px solid var(--line); }
-  .adm-h small { display: block; font-weight: 400; color: var(--muted); font-size: 11.5px; margin-top: 1px; }
-  .adm-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 12px; border: 0; border-top: 1px solid var(--line); background: #fff; text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
-  .adm-h + .adm-row { border-top: 0; }
-  .adm-row:active { background: #f3f5f9; }
-  .adm-row .ic { flex: none; width: 24px; text-align: center; font-size: 17px; }
-  .adm-row .tx { flex: 1; min-width: 0; }
-  .adm-row .tx b { display: block; font-size: 14px; }
-  .adm-row .tx small { display: block; color: var(--muted); font-size: 11.5px; margin-top: 1px; }
+  .adm-status { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+  .adm-stat { background: var(--teal-bg); border-radius: 12px; padding: 8px 12px; min-width: 0; }
+  .adm-stat.wide { grid-column: 1 / -1; }
+  .adm-stat span { display: block; color: var(--muted); font-size: 11px; font-weight: 700; }
+  .adm-stat b { display: block; font-size: 14px; word-break: break-word; }
+  .adm-sec { margin-bottom: 16px; }
+  .adm-h { padding: 0 4px 6px; font-size: 12px; font-weight: 800; color: var(--muted); letter-spacing: .04em; }
+  .adm-group { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: #fff; }
+  .adm-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; padding: 10px 14px; border: 0; border-top: 1px solid var(--line); background: #fff; text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
+  .adm-row:first-child { border-top: 0; }
+  .adm-row:hover { background: #f8f9fb; }
+  .adm-row:active { background: #f0f2f6; }
+  .adm-row .ic { flex: none; width: 26px; text-align: center; font-size: 18px; }
+  .adm-row .tx { flex: 1; min-width: 0; font-size: 15px; font-weight: 700; }
+  .adm-row .val { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; font-weight: 700; color: var(--muted); background: #f1f3f6; border-radius: 999px; padding: 3px 10px; }
+  .adm-row .val.on { color: var(--teal); background: var(--teal-bg); }
   .adm-row .go { flex: none; color: #b5bac6; font-size: 20px; }
-  .adm-row.danger .tx b { color: var(--red); }
-  .adm-more { margin: 4px 2px 0; font-size: 13px; color: var(--muted); }
-  .adm-more summary { cursor: pointer; padding: 6px 0; }
-  .adm-more .adm-row { border: 1px solid var(--line); border-radius: 12px; margin-top: 6px; }
+  .adm-row.danger .tx { color: var(--red); }
+  .adm-more { margin: 0 2px; font-size: 13px; color: var(--muted); }
+  .adm-more summary { cursor: pointer; padding: 6px 2px 8px; }
   .name-filter { flex: 1; min-width: 0; padding: 9px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: 14px; }
   .seg { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 10px; scrollbar-width: none; }
   .seg::-webkit-scrollbar { display: none; }
@@ -291,7 +292,6 @@
 </style>
 <style>:root{--ink:#221a33;--navy:#2f2250;--teal:#7a4fd0;--teal-bg:#efe8fb;--tint:#f7f3fd;--hero1:#261b45;--hero2:#6b3fb5;--deco2:#5b3aa0}</style>
 <meta name="theme-color" content="#2f2250">
-<meta name="version" content="e848cdf">
 </head>
 <body>
 <div id="busy"></div>
@@ -1512,73 +1512,75 @@
   function openAdminMenu() {
     var tl = S.live.eventDate ? timeline() : null;
     var L = S.live, I = L.info || {}, tn = ttSongCount(), hasTt = (S.timetable || []).length > 0;
-    // 1行のボタン（左に絵文字、右に「›」。下に今の状態）
-    var b = function (icon, label, sub, fn, danger) {
-      return h('button', { class: 'adm-row' + (danger ? ' danger' : ''), onclick: fn },
+    var nAudio = (L.audio || []).length;
+    // 1行のボタン：左に絵文字、名前、右に今の状態（あるときだけ）と「›」。説明文は出さない
+    var b = function (icon, label, val, fn, opt) {
+      opt = opt || {};
+      return h('button', { class: 'adm-row' + (opt.danger ? ' danger' : ''), onclick: fn },
         h('span', { class: 'ic' }, icon),
-        h('span', { class: 'tx' }, h('b', null, label), sub ? h('small', null, sub) : null),
+        h('span', { class: 'tx' }, label),
+        val ? h('span', { class: 'val' + (opt.on ? ' on' : opt.off ? ' off' : '') }, val) : null,
         h('span', { class: 'go' }, '›'));
     };
-    // まとまり（見出し＋ひとこと説明＋ボタン）
-    var group = function (title, note, rows) {
+    var group = function (title, rows) {
       rows = rows.filter(Boolean);
-      return h('div', { class: 'adm-group' }, h('div', { class: 'adm-h' }, title, note ? h('small', null, note) : null), rows);
+      return h('div', { class: 'adm-sec' }, h('div', { class: 'adm-h' }, title), h('div', { class: 'adm-group' }, rows));
     };
-    var when = L.eventDate ? dayLabel(L.eventDate) + ' ' + (L.startTime || '') + '〜' + (L.endTime || '') : '開催日はまだ決まっていません';
+    var when = L.eventDate ? dayLabel(L.eventDate) + ' ' + (L.startTime || '') + '〜' + (L.endTime || '') : '未定';
+    var stat = function (k, v, cls) { return h('div', { class: 'adm-stat' + (cls ? ' ' + cls : '') }, h('span', null, k), h('b', null, v)); };
     modal('管理者メニュー', [
       adminAuth && adminAuth.weak ? h('div', { class: 'day-banner', style: 'display:flex;gap:8px;align-items:center' },
         h('span', { class: 'grow' }, '管理者の番号が6桁未満です。6桁以上への変更を推奨します'),
         h('button', { class: 'btn small', onclick: openAdminPinChange }, '変更')) : null,
-      // いまの状態（ひと目でわかるように）
+      // いまの状態
       h('div', { class: 'adm-status' },
-        h('div', null, h('span', null, '次回'), h('b', null, when + (I.venue ? '・' + I.venue : ''))),
-        h('div', null, h('span', null, 'タイムテーブル'), h('b', null, !hasTt ? 'まだ空です' : (L.ttFixed ? '確定・公開中' : '下書き（管理者のみ表示）') + '・' + tn + '曲')),
-        h('div', null, h('span', null, '曲の募集'), h('b', null, L.ttFixed ? '停止中（確定中）' : L.dayMode ? '停止中（当日モード）' : '受付中'))),
+        stat('次回', when + (I.venue ? '・' + I.venue : ''), 'wide'),
+        stat('タイムテーブル', !hasTt ? 'まだ空です' : (L.ttFixed ? '確定・公開中' : '下書き') + '・' + tn + '曲'),
+        stat('曲の募集', L.ttFixed ? '停止中（確定中）' : L.dayMode ? '停止中（当日モード）' : '受付中')),
 
-      group('① 開催の準備', 'ホームに表示する案内', [
-        b('📅', '開催日・時間', L.eventDate ? when + '・1曲' + (L.slotMinutes || 15) + '分' : '未定', openSchedule),
-        b('📋', '当日の案内（流れ・場所・参加費・ルール）', 'ホームの「当日の案内」を編集', function () { openInfoEdit(); }),
-        b('📢', 'お知らせを投稿', 'ホームの最上部に表示', openNoticeAdd)
+      group('① 開催の準備', [
+        b('📅', '開催日・時間', L.eventDate ? dayLabel(L.eventDate) + ' ' + (L.startTime || '') : '未定', openSchedule),
+        b('📋', '当日の案内', null, function () { openInfoEdit(); }),
+        b('📢', 'お知らせを投稿', null, openNoticeAdd)
       ]),
 
-      group('② やる曲を決める', L.ttFixed ? '確定中は曲・パート・参加者の変更不可（管理者を除く）' : '現在は下書き。確定するとタイムテーブルを全員に公開', [
-        b('🎼', L.ttFixed ? 'やる曲を選び直す' : 'やる曲を選んで確定・公開する', L.ttFixed ? '演奏曲の追加・除外' : '選択した曲でタイムテーブルを作成', openFixTimetable),
-        L.ttFixed ? b('↩', '確定をやめて下書きに戻す', '曲の提案を再開。タイムテーブルは非公開になります', openUnfixTimetable, true) : null,
-        b('🗑', '削除した曲を復元', '削除した曲はゴミ箱に保管されています', openTrash)
+      group('② やる曲を決める', [
+        b('🎼', L.ttFixed ? 'やる曲を選び直す' : 'やる曲を選んで確定・公開', L.ttFixed ? '確定中' : '下書き', openFixTimetable, { on: L.ttFixed }),
+        L.ttFixed ? b('↩', '下書きに戻す', null, openUnfixTimetable, { danger: true }) : null,
+        b('🗑', '削除した曲を復元', null, openTrash)
       ]),
 
-      hasTt ? group('③ タイムテーブルを整える', '全' + tn + '曲', [
-        b('✏️', '曲名・メンバー・分数を修正', '当日タブを「✏️ 編集」にして、対象曲の「✏️ 修正」を押す', function () { closeModal(); ui.tab = 'live'; setTtMode('edit'); window.scrollTo(0, 0); }),
-        b('🔀', '曲順を並べ替える', 'ドラマー単位でのまとめも可能', openReorder),
-        b('🎫', '受付係を設定', 'ドラマー交代ごとに2人。自動割り当てを変更できます', openReception),
-        b('🖼', 'タイムテーブルを画像で保存', 'LINE共有用。演者向けで保存すると受付係も表示', function () { closeModal(); exportTimetableImage(); }),
-        b('🥁', 'ドラム音源を登録', ((L.audio || []).length ? (L.audio || []).length + '曲登録済み' : 'なし') + '。再生は演者ページの番号入力者のみ', openAudioAdmin)
+      hasTt ? group('③ タイムテーブルを整える', [
+        b('✏️', '曲名・メンバー・分数を修正', null, function () { closeModal(); ui.tab = 'live'; setTtMode('edit'); window.scrollTo(0, 0); }),
+        b('🔀', '曲順を並べ替える', null, openReorder),
+        b('🎫', '受付係を設定', null, openReception),
+        b('🖼', 'タイムテーブルを画像で保存', null, function () { closeModal(); exportTimetableImage(); }),
+        b('🥁', 'ドラム音源を登録', nAudio ? nAudio + '曲' : 'なし', openAudioAdmin)
       ]) : null,
 
-      group('④ 本番の日', '当日の進行と、曲の募集', [
-        tl && tl.state !== 'empty' ? b('▶', '本番の進行を始める', '当日タブ下部に「次の曲へ」バーを表示。全員の画面の「いま演奏中」を進めます', function () { closeModal(); ui.tab = 'live'; setTtMode('run'); window.scrollTo(0, 0); }) : null,
-        tl && tl.manual ? b('🕒', '予定の時刻どおりの表示に戻す', '手動の進行をやめ、予定時刻で表示', function () { closeModal(); liveDo('auto', null, '予定時刻の表示に変更'); }) : null,
-        b('🎛', '曲の募集を止める（当日モード：' + (L.dayMode ? 'ON' : 'OFF') + '）', 'ON中は曲を提案できません。通常は開催日に自動でON', function () { openDayMode(); })
+      group('④ 本番の日', [
+        tl && tl.state !== 'empty' ? b('▶', '本番の進行を始める', null, function () { closeModal(); ui.tab = 'live'; setTtMode('run'); window.scrollTo(0, 0); }) : null,
+        tl && tl.manual ? b('🕒', '予定の時刻どおりの表示に戻す', null, function () { closeModal(); liveDo('auto', null, '予定時刻の表示に変更'); }) : null,
+        b('🎛', '当日モード', L.dayMode ? 'ON' : 'OFF', function () { openDayMode(); }, { on: L.dayMode, off: !L.dayMode })
       ]),
 
-      group('⑤ メンバー', null, [
-        b('👤', 'メンバーを追加', 'メンバータブから誰でも追加可能', function () { openProfile(null); })
+      group('⑤ メンバー', [
+        b('👤', 'メンバーを追加', null, function () { openProfile(null); })
       ]),
 
-      group('⑥ 管理者の設定', null, [
-        b('🔑', '管理者の暗証番号を変更', '6〜8桁。変更すると他の端末はログアウト', openAdminPinChange),
-        b('🔢', '演者ページの番号', L.perfGate ? '演者ページの入室時に番号を確認' : '現在は番号なし（誰でも入室可）', openPerfCodeChange),
-        b('🚪', 'ログアウト', 'この端末の管理者ログインを解除。再ログインには暗証番号が必要', adminLogoutNow)
+      group('⑥ 管理者の設定', [
+        b('🔑', '管理者の暗証番号を変更', null, openAdminPinChange),
+        b('🔢', '演者ページの番号', L.perfGate ? 'あり' : 'なし', openPerfCodeChange, { on: L.perfGate, off: !L.perfGate })
       ]),
 
       h('details', { class: 'adm-more' }, h('summary', null, 'その他の操作'),
-        b('⚠', '成立曲からタイムテーブルを再作成', '現在のタイムテーブル（並べ替え含む）は上書きされます', function () {
+        h('div', { class: 'adm-group' }, b('⚠', '成立曲からタイムテーブルを再作成', null, function () {
           modal('再作成しますか？', [h('div', null, '「曲」タブの成立曲を提案順に並べてタイムテーブルを作成します。現在のタイムテーブル（並べ替え含む）は上書きされます。')],
             [h('button', { class: 'btn ghost', onclick: closeModal }, 'キャンセル'),
              h('button', { class: 'btn', style: 'background:var(--red)', onclick: function () {
                api('buildTimetable', { auth: me }).then(function (r) { applyLive(r); closeModal(); render(); toast('再作成完了'); }).catch(adminFail);
              } }, '再作成')]);
-        }, true))
+        }, { danger: true })))
     ], [h('button', { class: 'btn ghost', onclick: adminLogoutNow }, '🚪 ログアウト'), h('button', { class: 'btn', onclick: closeModal }, '閉じる')]);
   }
 
