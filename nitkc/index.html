@@ -184,8 +184,11 @@
   .vol-i { flex: none; font-size: 13px; font-weight: 700; }
   .vol-b { flex: none; width: 44px; height: 40px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: 20px; font-weight: 800; color: var(--ink); cursor: pointer; }
   .vol-b:active { background: var(--teal-bg); }
-  .vol-meter { flex: 1; min-width: 0; height: 8px; border-radius: 999px; background: #e3e6ec; overflow: hidden; }
+  .vol-meter { position: relative; flex: 1; min-width: 0; height: 8px; border-radius: 999px; background: #e3e6ec; overflow: hidden; }
   .vol-meter i { display: block; height: 100%; background: var(--teal); border-radius: 999px; transition: width .15s; }
+  .vol-meter.boost i { background: #e8913a; }
+  .vol-meter.boost + .vol-b + .vol-v { color: #c76a12; }
+  .vol-meter .vol-100 { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: #fff; }
   .vol-v { flex: none; width: 3.2em; text-align: right; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .up-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 6.5em; gap: 8px; align-items: center; padding: 3px 0; font-size: 12.5px; border-bottom: 1px dashed var(--line); }
   .up-f, .up-to { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -303,7 +306,6 @@
   .adminbar button:disabled { opacity: .4; }
   main.has-admin { padding-bottom: calc(205px + env(safe-area-inset-bottom)); }
 </style>
-<meta name="version" content="5c8e19e">
 </head>
 <body>
 <div id="busy"></div>
@@ -2134,7 +2136,8 @@
   var audioCache = {};
   var actx = null;    // 音量用（Web Audio）。ページで1つ
   var VOL_STORE = 'sessionPortal.vol.v1';
-  var vol = (function () { try { var v = parseFloat(localStorage.getItem(VOL_STORE)); return v >= 0 && v <= 1 ? v : 1; } catch (e) { return 1; } })();
+  var VOL_MAX = 2;    // 元の音源の2倍（200%）まで。100%を超える分は Web Audio で持ち上げ、割れないようにリミッターをかける
+  var vol = (function () { try { var v = parseFloat(localStorage.getItem(VOL_STORE)); return v >= 0 && v <= VOL_MAX ? v : 1; } catch (e) { return 1; } })();
   var playing = [];   // 鳴らした音。ポップアップを閉じる・切り替えるときに必ず止める
   function stopAudio() {
     playing.forEach(function (a) { try { a.pause(); a.removeAttribute('src'); a.load(); } catch (e) {} });
@@ -2153,13 +2156,15 @@
     // 音量はボタンで10%ずつ（スライダーはスマホで指が取られやすく、動いたか分かりにくいのでやめた）
     var volLbl = h('span', { class: 'vol-v' });
     var fill = h('i');
-    var bars = h('span', { class: 'vol-meter', 'aria-hidden': 'true' }, fill);
+    var bars = h('span', { class: 'vol-meter', 'aria-hidden': 'true' }, fill, h('b', { class: 'vol-100' }));
     var setVol = function (v) {
-      vol = Math.max(0, Math.min(1, Math.round(v * 10) / 10));
+      var max = actx ? VOL_MAX : 1;   // Web Audio が使えないブラウザは100%まで
+      vol = Math.max(0, Math.min(max, Math.round(v * 10) / 10));
       volLbl.textContent = Math.round(vol * 100) + '%';
-      fill.style.width = Math.round(vol * 100) + '%';
+      fill.style.width = Math.round(vol / VOL_MAX * 100) + '%';
+      bars.classList.toggle('boost', vol > 1);
       try { localStorage.setItem(VOL_STORE, String(vol)); } catch (e) {}
-      if (gain) gain.gain.value = vol; else if (cur) cur.volume = vol;
+      if (gain) gain.gain.value = vol; else if (cur) cur.volume = Math.min(1, vol);
     };
     var vbtn = function (txt, d, lbl) { return h('button', { class: 'vol-b', 'aria-label': lbl, onclick: function () { setVol(vol + d); } }, txt); };
     var volRow = h('div', { class: 'vol' }, h('span', { class: 'vol-i' }, '音量'), vbtn('−', -0.1, '音量を下げる'), bars, vbtn('＋', 0.1, '音量を上げる'), volLbl);
@@ -2192,14 +2197,17 @@
       if (actx) {
         try {
           gain = actx.createGain(); gain.gain.value = vol;
-          var srcNode = actx.createMediaElementSource(au); srcNode.connect(gain); gain.connect(actx.destination);
-          au._nodes = [srcNode, gain];   // 参照を持っておく（消えると途中で音が止まるブラウザがある）
-        } catch (e) { gain = null; au.volume = vol; }
+          // 音量を上げたときに音が割れないよう、最後にリミッター（強めのコンプレッサー）を通す
+          var lim = actx.createDynamicsCompressor();
+          lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.003; lim.release.value = 0.15;
+          var srcNode = actx.createMediaElementSource(au); srcNode.connect(gain); gain.connect(lim); lim.connect(actx.destination);
+          au._nodes = [srcNode, gain, lim];   // 参照を持っておく（消えると途中で音が止まるブラウザがある）
+        } catch (e) { gain = null; au.volume = Math.min(1, vol); }
         var wake = function () { if (!au.paused && actx.state !== 'running') actx.resume().catch(function () {}); };
         au.addEventListener('play', function () { if (actx.state !== 'running') actx.resume().catch(function () {}); });
         actx.onstatechange = wake;
         document.addEventListener('visibilitychange', function () { if (!document.hidden) wake(); });
-      } else au.volume = vol;
+      } else au.volume = Math.min(1, vol);
       au.addEventListener('error', function () { box.textContent = '再生できません（音源の形式を読み込めません）'; });
       box.appendChild(au); box.appendChild(player);
       au.play().catch(function () {});
