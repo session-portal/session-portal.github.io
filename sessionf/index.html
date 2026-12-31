@@ -291,7 +291,6 @@
 </style>
 <style>:root{--ink:#221a33;--navy:#2f2250;--teal:#7a4fd0;--teal-bg:#efe8fb;--tint:#f7f3fd;--hero1:#261b45;--hero2:#6b3fb5;--deco2:#5b3aa0}</style>
 <meta name="theme-color" content="#2f2250">
-<meta name="version" content="d292585">
 </head>
 <body>
 <div id="busy"></div>
@@ -2118,15 +2117,22 @@
 
   /** ドラム音源を聞く（演者ページの番号をサーバーで確かめてから、音を受け取る） */
   var audioCache = {};
+  var playing = [];   // 鳴らした音。ポップアップを閉じる・切り替えるときに必ず止める
+  function stopAudio() {
+    playing.forEach(function (a) { try { a.pause(); a.removeAttribute('src'); a.load(); } catch (e) {} });
+    playing = [];
+  }
   function openAudio(title, label) {
     var a = audioFor(title, label);
     if (!a) { toast('この曲のドラム音源はまだありません', true); return; }
     var box = h('div', { class: 'muted', style: 'padding:14px 0;text-align:center' }, '読み込み中…');
     modal('🥁 ' + a.title + (a.label ? '（' + a.label + '）' : ''), [box, h('div', { class: 'muted small' }, '演者の練習用音源です。外部への共有は禁止です')],
-      [h('button', { class: 'btn', onclick: function () { var au = document.querySelector('.sheet audio'); if (au) au.pause(); closeModal(); } }, '閉じる')]);
+      [h('button', { class: 'btn', onclick: closeModal }, '閉じる')]);
     var show = function (url) {
+      if (!document.body.contains(box)) return;   // 読み込み中に閉じたときは鳴らさない
       box.textContent = '';
       var au = h('audio', { controls: true, src: url, style: 'width:100%' });
+      playing.push(au);
       au.addEventListener('error', function () { box.textContent = '再生できません（音源の形式を読み込めません）'; });
       box.appendChild(au);
       au.play().catch(function () {});
@@ -2417,11 +2423,12 @@
     var stop = function (e) { var b = e.target.closest && e.target.closest('.sheet-body'); if (!b || b.scrollHeight <= b.clientHeight) e.preventDefault(); };
     ov.addEventListener('touchmove', stop, { passive: false });
     ov.addEventListener('wheel', stop, { passive: false });
+    stopAudio();
     document.documentElement.classList.add('modal-open');
     mount('modal-slot', ov);
   }
   function closeModal() {
-    document.querySelectorAll('.sheet audio').forEach(function (a) { try { a.pause(); } catch (e) {} });
+    stopAudio();
     document.documentElement.classList.remove('modal-open');
     mount('modal-slot', null);
   }
